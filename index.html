@@ -10,15 +10,15 @@
   <meta name="apple-mobile-web-app-title" content="Tavrimo" />
   <meta name="mobile-web-app-capable" content="yes" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <script src="config.js?v=13.1.0" defer></script>
+  <script src="config.js?v=14.0.0" defer></script>
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon-v17.png" />
   <link rel="icon" href="assets/icons/favicon-32.png" type="image/png" sizes="32x32" />
-  <link rel="stylesheet" href="style.css?v=13.1.0" />
-  <link rel="stylesheet" href="spotify-dark.css?v=13.1.0" />
-  <link rel="stylesheet" href="calendar-update.css?v=13.1.0" />
+  <link rel="stylesheet" href="style.css?v=14.0.0" />
+  <link rel="stylesheet" href="spotify-dark.css?v=14.0.0" />
+  <link rel="stylesheet" href="calendar-update.css?v=14.0.0" />
   <title>Tavrimo — личное планирование</title>
-  <link rel="stylesheet" href="mobile.css?v=13.1.0">
-  <script defer src="campus.js?v=13.1.0"></script>
+  <link rel="stylesheet" href="mobile.css?v=14.0.0">
+  <script defer src="campus.js?v=14.0.0"></script>
 </head>
 <body class="app-booting" aria-busy="true">
   <div class="startup-splash" id="startupSplash" role="status" aria-live="polite" aria-atomic="true">
@@ -41,15 +41,27 @@
 
     <main class="screen" id="screen" tabindex="-1">
       <section class="view active" data-view="today" id="todayView">
-        <div class="page-intro">
+        <div class="page-intro" id="dayCover">
+          <svg class="skyline" aria-hidden="true" viewBox="0 0 360 142" preserveAspectRatio="xMaxYMax slice">
+            <defs>
+              <pattern id="windowLights" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="2" height="3" x="2" y="1" fill="var(--sun)" opacity=".55"/></pattern>
+            </defs>
+            <circle cx="293" cy="82" r="44" fill="var(--sun)" opacity=".15"/>
+            <circle cx="293" cy="82" r="33" fill="var(--sun)"/>
+            <path fill="none" stroke="#fff9dc" opacity=".8" d="M225 77h4m-2 -2v4m-24 13h3m-1 -2v4m128 -25h4m-2 -2v4M249 57h4m-2 -2v4M318 48h2"/>
+            <path fill="var(--far)" d="M0 123h14v-7h14v6h29v-14h7v7h12v10h6v-8h10v-4h22v11h16v-10h8v-7h9v12h17v-6h10v-5h19v10h13v-11h19V94h8V81h4v13h10v8h14v-8h19v9h22V86h17v11h11V76h7V66h2v10h5v20h16v46H0Z"/>
+            <path fill="var(--near)" d="M0 136h36v-4h17v4h38v-11h21v6h10v-9h13v11h19v-8h15v-4h19v-10h15v12h14v-7h18v-8h15v-6h5v-9h4v-8h3v-6h2V65h2v14h2v6h3v8h4v9h5v6h14v14h14v-14h13v-7h6v-7h2v7h7v12h24v29H0Z"/>
+            <path fill="url(#windowLights)" d="M191 114h10v14h-10zm49-2h10v9h-10zm21-17h9v20h-9zm21 18h10v9h-10zm38-6h12v14h-12zm26 9h12v14h-12z"/>
+            <path fill="#101819" d="M0 141h122v-5h37v3h47v-6h15v-8h16v9h26v-5h12v-6h9v10h34v-9h17v6h25v12H0Z"/>
+          </svg>
           <div>
             <p class="eyebrow" id="todayEyebrow">ПЛАН ДНЯ</p>
             <h1 id="todayTitle">Сегодня</h1>
             <p class="page-subtitle" id="todaySubtitle">События календаря и задачи — в одном дне.</p>
           </div>
-          <button class="date-chip" id="todayDateChip" type="button" aria-label="Выбрать дату">
+          <div class="date-tools"><button class="date-chip" id="todayDateChip" type="button" aria-label="Выбрать дату">
             <span id="todayDateText">27 сен</span><span aria-hidden="true">⌄</span>
-          </button>
+          </button><button type="button" id="goToday" hidden>Сегодня</button></div>
         </div>
 
         <div id="dayRail" aria-label="Дни недели"></div>
@@ -95,15 +107,20 @@
       <section class="view" data-view="calendar" id="calendarView">
         <div class="page-intro compact">
           <div><p class="eyebrow">КАЛЕНДАРЬ</p><h1>Неделя</h1><p class="page-subtitle" id="weekRange">—</p></div>
-          <div class="calendar-actions"><button class="secondary-button compact-action" id="calendarPrevWeek" type="button" aria-label="Предыдущая неделя">‹</button><button class="secondary-button compact-action" id="calendarToday" type="button">Сегодня</button><button class="secondary-button compact-action" id="calendarNextWeek" type="button" aria-label="Следующая неделя">›</button></div>
+          <div class="calendar-actions" id="weekControls"><button class="secondary-button compact-action" id="calendarPrevWeek" type="button" aria-label="Предыдущая неделя">‹</button><button class="secondary-button compact-action" id="calendarToday" type="button">Сегодня</button><button class="secondary-button compact-action" id="calendarNextWeek" type="button" aria-label="Следующая неделя">›</button></div>
         </div>
+        <input id="scheduleQuery" type="search" autocomplete="off" placeholder="Предмет, преподаватель, аудитория" aria-label="Поиск по всем календарям">
+        <div id="scheduleResults" hidden></div>
         <div id="calendarPlanPanel">
+          <div class="agenda-mode"><button id="showOneDay" aria-pressed="true">День</button><button id="showWholeWeek" aria-pressed="false">Вся неделя</button></div>
+          <div id="wholeWeek" hidden></div>
+          <div id="oneDay">
           <div class="week-strip" id="weekStrip"></div>
           <section class="day-overview">
             <div><span id="calendarDateLabel">Сегодня</span><small id="calendarLoadLabel">0 мин запланировано</small></div>
             <strong id="calendarLoadValue">0%</strong>
           </section>
-          <div class="calendar-list" id="calendarAgenda"></div>
+          <div class="calendar-list" id="calendarAgenda"></div></div>
         </div>
       </section>
 
@@ -194,7 +211,7 @@
 
       <section class="view" data-view="more" id="moreView">
         <div class="page-intro compact">
-          <div><p class="eyebrow">TAVRIMO</p><h1>Ещё</h1><p class="page-subtitle">Дополнительные инструменты.</p></div>
+          <div><p class="eyebrow">TAVRIMO</p><h1>Ещё</h1><p class="page-subtitle">Профиль, фокус и настройки</p></div>
         </div>
         <div class="more-list">
           <button class="feature-card" id="moreProfile" type="button">
@@ -207,7 +224,7 @@
             <span class="feature-icon gray" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></span><span><strong>Настройки</strong><small>Рабочее время и данные</small></span><span class="chevron">›</span>
           </button>
         </div>
-        <div class="app-version">Tavrimo <span id="appVersionLabel">v13.1.0</span></div>
+        <div class="app-version">Tavrimo <span id="appVersionLabel">v14.0.0</span></div>
       </section>
     </main>
 
@@ -343,7 +360,7 @@
       <div id="alertList"></div>
     </section>
   </dialog>
-  <script src="cloud-bundle.js?v=13.1.0" defer></script>
-  <script src="app.js?v=13.1.0" defer></script>
+  <script src="cloud-bundle.js?v=14.0.0" defer></script>
+  <script src="app.js?v=14.0.0" defer></script>
 </body>
 </html>

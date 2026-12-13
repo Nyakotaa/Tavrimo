@@ -1,9 +1,9 @@
 {
   "name":"Tavrimo",
-  "version":"13.1.0",
-  "release":"13.1.0",
+  "version":"14.0.0",
+  "release":"14.0.0",
   "schemaVersion":17,
   "storageKey":"tavrimo-planner-v17",
-  "features":["Firebase email accounts","Verified owner-only Firestore sync","Offline three-way merge","Opt-in university timetable via Vuzio","SQLite campus cache","Local reminders","Free slots","Local ICS and JSON backup"],
+  "features":["Week agenda","Calendar search","Android home widgets","Firebase email accounts","Verified owner-only Firestore sync","Offline three-way merge","Opt-in university timetable via Vuzio","SQLite campus cache","Local reminders","Free slots","Local ICS and JSON backup"],
   "status":"preview"
 }

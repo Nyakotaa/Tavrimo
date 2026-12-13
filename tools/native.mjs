@@ -1,4 +1,4 @@
-import {Capacitor} from '@capacitor/core';
+import {Capacitor,registerPlugin} from '@capacitor/core';
 import {LocalNotifications as notifications} from '@capacitor/local-notifications';
 
 window.TAVRIMO_CONFIG={campusBase:CAMPUS_BASE};
@@ -22,5 +22,16 @@ if (Capacitor.isNativePlatform()) {
       });
       return queue;
     }
+  };
+}
+
+if (Capacitor.getPlatform()==='android') {
+  const widgets=registerPlugin('PlannerWidgets');
+  let last='';
+  window.updateWidgets=(rows,force=false)=>{
+    const items=JSON.stringify(rows);
+    if(!force && last===items) return;
+    last=items;
+    widgets.publish({items}).catch(()=>{last='';});
   };
 }

@@ -1,7 +1,7 @@
 {
   "name": "tavrimo",
   "private": true,
-  "version": "13.1.0",
+  "version": "14.0.0",
   "scripts": {
     "build": "node tools/mobile-build.mjs",
     "test": "node tools/run_regression.mjs && node --test sync-service/campus.test.mjs accounts/merge.test.mjs",

@@ -2,10 +2,10 @@ name: Android preview
 on:
   workflow_dispatch:
   push:
-    branches: [feature/cloud-accounts]
+    branches: [feature/tavrimo-14]
   pull_request:
     branches: [main]
-    paths: ['accounts/**', 'tools/android.mjs', 'tools/native.mjs', 'tools/mobile-build.mjs', 'capacitor.config.json', '.github/workflows/android.yml']
+    paths: ['widgets/**', 'accounts/**', 'tools/android.mjs', 'tools/native.mjs', 'tools/mobile-build.mjs', 'capacitor.config.json', '.github/workflows/android.yml']
 permissions:
   contents: read
 jobs:
@@ -42,6 +42,9 @@ jobs:
           "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/metadata"
           grep "package: name='app.tavrimo.planner'" "$RUNNER_TEMP/metadata"
           grep 'android.permission.POST_NOTIFICATIONS' "$RUNNER_TEMP/metadata"
+          "$tools/aapt" dump xmltree "$apk" AndroidManifest.xml > "$RUNNER_TEMP/manifest"
+          grep -F 'PlannerWidgets$Day' "$RUNNER_TEMP/manifest"
+          grep -F 'PlannerWidgets$Classes' "$RUNNER_TEMP/manifest"
           for file in index.html cloud-bundle.js native.js app.js campus.js mobile.css; do
             unzip -p "$apk" "assets/public/$file" | cmp - "www/$file"
           done
