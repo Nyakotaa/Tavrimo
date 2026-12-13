@@ -1,7 +1,8 @@
-const VERSION = 'tavrimo-v12.4.0-branded-startup-cache-20261124';
+const VERSION = 'tavrimo-v13.0.0-campus-1';
 const SHELL = [
-  './', './index.html', './style.css?v=12.4.0', './spotify-dark.css?v=12.4.0',
-  './calendar-update.css?v=12.4.0', './app.js?v=12.4.0', './config.js?v=12.4.0',
+  './campus.js?v=13.0.0', './mobile.css?v=13.0.0',
+  './', './index.html', './style.css?v=13.0.0', './spotify-dark.css?v=13.0.0',
+  './calendar-update.css?v=13.0.0', './app.js?v=13.0.0', './config.js?v=13.0.0',
   './manifest.webmanifest', './404.html',
   './assets/branding/tavrimo-cup-mark.png', './assets/icons/apple-touch-icon-v17.png',
   './assets/icons/icon-180.png', './assets/icons/icon-192.png', './assets/icons/icon-512.png',
@@ -39,7 +40,6 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Local-only 12.4.0 does not use the former gateway; retain a safe offline response for stale callers.
   if (url.pathname.startsWith('/api/')) {
     event.respondWith(fetch(request, { cache: 'no-store' }).catch(() => new Response(JSON.stringify({ error: 'Офлайн' }), {
       status: 503, headers: { 'Content-Type': 'application/json' }
@@ -90,5 +90,14 @@ self.addEventListener('fetch', (event) => {
     } catch {
       return new Response('', { status: 503 });
     }
+  })());
+});
+
+self.addEventListener('notificationclick',event=>{
+  event.notification.close();
+  event.waitUntil((async ()=>{
+    const windows=await self.clients.matchAll({type:'window'});
+    const open=windows.find(c=>c.url.startsWith(self.registration.scope));
+    return open ? open.focus() : self.clients.openWindow(self.registration.scope);
   })());
 });

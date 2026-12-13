@@ -6,8 +6,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#121212",
-  "theme_color": "#121212",
+  "background_color": "#101618",
+  "theme_color": "#101618",
   "description": "Календарные события, личные задачи и фокус-сессии в одном приложении.",
   "id": "./tavrimo",
   "categories": [
