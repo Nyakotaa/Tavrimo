@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '13.1.0';
+  const APP_VERSION = '14.0.0';
   const SCHEMA_VERSION = 17;
   const STORAGE_KEY = 'tavrimo-planner-v17';
   const LEGACY_KEYS = [
@@ -541,7 +541,7 @@
     const list = Array.isArray(rawCalendars) ? rawCalendars.slice(0, 20) : [];
     return list.map((raw, index) => {
       const provider = ['google', 'outlook', 'apple', 'ics', 'other'].includes(raw?.provider) ? raw.provider : 'ics';
-      // All imported sources are local snapshots in 13.1.0.
+      // All imported sources are local snapshots in 14.0.0.
       const sourceType = 'file';
       const feedUrl = '';
       const id = String(raw?.id || `calendar-${index + 1}`).trim().slice(0, 100) || `calendar-${index + 1}`;
@@ -1078,18 +1078,146 @@
     });
   }
 
+  // Combine calendar and scheduled work without assuming that all events are classes.
+  function upcomingRows(limitDay) {
+    const rows=[];
+    const first=todayKey(),minute=nowMinutes();
+    for(const c of data.externalCalendars) if(c.enabled) for(const e of c.events){
+      if(e.date<first || (limitDay && e.date>limitDay) || (e.date===first&&!e.allDay&&toMinutes(e.end)<=minute)) continue;
+      rows.push({date:e.date,start:e.allDay?0:toMinutes(e.start),end:e.allDay?1440:toMinutes(e.end),
+        title:e.subject,room:e.room,kind:'class',allDay:e.allDay,lesson:c.id==='campus',item:e});
+    }
+    for(const t of data.tasks){
+      if(t.done||!t.scheduledDate||!t.scheduledStart||t.scheduledDate<first||(limitDay&&t.scheduledDate>limitDay)) continue;
+      const start=toMinutes(t.scheduledStart), end=start+t.duration;
+      if(t.scheduledDate===first && end<=minute) continue;
+      rows.push({date:t.scheduledDate,start,end,title:t.title,kind:'task',item:t});
+    }
+    return rows.sort((a,b)=>a.date.localeCompare(b.date)||Number(!!a.allDay)-Number(!!b.allDay)||a.start-b.start||a.end-b.end);
+  }
+
+  function publishWidgets(force=false) {
+    if(!window.updateWidgets) return;
+    const rows=upcomingRows(dateKey(addDays(new Date(),7))).slice(0,200);
+    window.updateWidgets(rows.map(r=>{
+      const day=dateFromKey(r.date);
+      const ms=m=>new Date(day.getFullYear(),day.getMonth(),day.getDate(),0,m).getTime();
+      return {title:r.title,room:r.room||'',lesson:!!r.lesson,allDay:!!r.allDay,start:ms(r.start),end:ms(r.end)};
+    }),force);
+  }
+
+  function renderNext(isToday,key) {
+    const next=isToday && upcomingRows()[0];
+    const card=$('#nextClassCard'),button=$('#nextClassOpenBtn');
+    card.classList.toggle('hidden',!next);
+    button.onclick=null;
+    if(!next) return;
+    const now=nowMinutes(),same=next.date===key,live=same&&!next.allDay&&next.start<=now;
+    const delta=live?next.end-now:next.start-now;
+    const label=!same?shortDate(dateFromKey(next.date)):next.allDay?'Сегодня':live?
+      'Осталось '+formatDuration(delta):'Через '+formatDuration(delta);
+    card.classList.toggle('live',live);
+    $('#nextClassCard .next-class-time span').textContent=label;
+    $('#nextClassTime').textContent=next.allDay?'Весь день':hm(next.start)+'–'+hm(next.end);
+    $('#nextClassTitle').textContent=next.title;
+    $('#nextClassMeta').textContent=(next.kind==='task'?[next.item.category,formatDuration(next.item.duration)]:
+      [next.room,next.item.teacher,next.lesson?next.item.type:next.item.calendarName]).filter(Boolean).join(' · ');
+    button.onclick=()=>next.kind==='task'?openTaskSheet(next.item.id):openUniversityEvent(next.item.id);
+    button.setAttribute('aria-label','Открыть · '+next.title);
+  }
+
+  function matchingEvents(query) {
+    const fold=s=>String(s).toLowerCase().replace(/ё/g,'е');
+    const words=fold(query).trim().split(/\s+/);
+    const matches=data.externalCalendars.filter(c=>c.enabled).flatMap(c=>c.events).filter(e=>{
+      const text=fold([e.subject,e.room,e.teacher,e.type,e.note,e.calendarName,e.date].join(' '));
+      return words.every(w=>text.includes(w));
+    });
+    const today=todayKey();
+    return matches.sort((a,b)=>Number(a.date<today)-Number(b.date<today)||
+      (a.date<today?b.date.localeCompare(a.date):a.date.localeCompare(b.date))||a.start.localeCompare(b.start));
+  }
+  let searchLimit=30;
+  function showMatches() {
+    const q=$('#scheduleQuery').value.trim(), results=$('#scheduleResults');
+    results.hidden=!q;
+    $('#calendarPlanPanel').hidden=!!q;
+    $('#weekControls').hidden=!!q;
+    if(!q){results.replaceChildren();return;}
+    const hits=matchingEvents(q);
+    results.innerHTML='<p class="found-count">Найдено · '+hits.length+'</p>'+hits.slice(0,searchLimit).map(e=>
+      `<button class="match-event" data-match="${escapeHtml(e.id)}" data-date="${e.date}">
+       <span>${escapeHtml(shortDate(dateFromKey(e.date)))}<small>${e.allDay?'Весь день':escapeHtml(e.start)}</small></span>
+       <span>${escapeHtml(e.subject)}<small>${escapeHtml([e.room,e.teacher,e.calendarName].filter(Boolean).join(' · '))}</small></span>
+       </button>`).join('')+(hits.length>searchLimit?'<button type="button" class="secondary-button wide" data-more>Показать ещё</button>':'');
+  }
+  let weekList=false;
+  function renderOverview(monday) {
+    $('#wholeWeek').hidden=!weekList;
+    $('#oneDay').hidden=weekList;
+    $('#showOneDay').setAttribute('aria-pressed',String(!weekList));
+    $('#showWholeWeek').setAttribute('aria-pressed',String(weekList));
+    if(!weekList){$('#wholeWeek').replaceChildren();return;}
+    const c=campusCalendar()?.campus;
+    $('#wholeWeek').innerHTML=Array.from({length:7},(_,i)=>{
+      const day=addDays(monday,i),key=dateKey(day),entries=getAgendaItemsForDate(day,true);
+      const rows=entries.map(({kind,item,start,end})=>{
+        const isTask=kind==='task';
+        return `<button class="week-entry ${isTask?'work':''}" ${isTask?'data-edit-task':'data-open-uni-event'}="${escapeHtml(item.id)}">
+          <span>${item.allDay?'Весь день':hm(start)}<small>${item.allDay?'':hm(end)}</small></span>
+          <span>${escapeHtml(isTask?item.title:item.subject)}<small>${escapeHtml(isTask?(item.done?'Готово':item.category):[item.room,item.teacher].filter(Boolean).join(' · '))}</small></span></button>`;
+      }).join('');
+      return `<section class="week-group"><button class="week-heading" data-show-date="${key}">${escapeHtml(longDate(day))}<small>${formatDuration(dayLoad(day).occupied)} ›</small></button>${rows}${c&&!c.known[key]?'<p>Нет данных вуза</p>':!entries.length?'<p>Нет планов</p>':''}</section>`;
+    }).join('');
+  }
+
+  function bindAgenda() {
+    $('#scheduleQuery').oninput=()=>{searchLimit=30;showMatches();};
+    $('#scheduleResults').onclick=e=>{
+      if(e.target.closest('[data-more]')){searchLimit+=30;showMatches();return;}
+      const hit=e.target.closest('[data-match]');
+      if(!hit) return;
+      $('#scheduleQuery').value='';
+      weekList=false;
+      updateDateFromInput(hit.dataset.date);
+      openUniversityEvent(hit.dataset.match);
+    };
+    $('#showWholeWeek').onclick=()=>{weekList=true;renderCalendar();};
+    $('#showOneDay').onclick=()=>{weekList=false;renderCalendar();};
+    $('#wholeWeek').onclick=e=>{
+      const date=e.target.closest('[data-show-date]');
+      if(date){weekList=false;updateDateFromInput(date.dataset.showDate);window.scrollTo(0,0);}
+      else handleDelegatedActions(e);
+    };
+    $('#goToday').onclick=()=>updateDateFromInput(todayKey());
+    for(const id of ['dayRail','weekStrip']){
+      let start;
+      const rail=$('#'+id);
+      rail.addEventListener('touchstart',e=>{start=e.touches.length===1?e.touches[0]:null;},{passive:true});
+      rail.addEventListener('touchend',e=>{
+        if(!start||e.touches.length) return;
+        const dx=e.changedTouches[0].clientX-start.clientX,dy=e.changedTouches[0].clientY-start.clientY;
+        start=null;
+        if(Math.abs(dx)>48 && Math.abs(dx)>Math.abs(dy)*1.8) updateDateFromInput(dateKey(addDays(currentDate,dx<0?7:-7)));
+      },{passive:true});
+    }
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)publishWidgets(true);});
+  }
+
   function renderToday() {
     const key = dateKey(currentDate); const load = dayLoad(key); const inbox = getOpenInbox();
     const capacity = workingCapacityMinutes(); const pctRaw = capacity ? Math.round((load.occupied / capacity) * 100) : 0; const pct = Math.min(100, Math.max(0, pctRaw));
     const isToday = key === todayKey(); const working = isWorkingDay(currentDate);
     const classes = allCalendarEventsForDate(currentDate); const tasks = getScheduled(currentDate, true);
     renderRail(key);
-    $('#todayEyebrow').textContent = isToday?getGreeting(new Date().getHours(),data.settings.displayName):shortDate(currentDate);
+    $('#todayEyebrow').textContent = isToday?getGreeting(new Date().getHours(),data.settings.displayName):'Выбранный день';
     $('#todayTitle').textContent = new Intl.DateTimeFormat('ru-RU',{weekday:'long'}).format(currentDate);
     const c=campusCalendar()?.campus;
     const conflict=tasks.some(t=>!t.done && calendarConflict(key,toMinutes(t.scheduledStart),toMinutes(t.scheduledStart)+t.duration));
     $('#todaySubtitle').textContent = conflict?'Задача пересекается с событием':c && !c.known[key]?'Нет данных вуза на этот день':load.occupied?formatDuration(load.occupied)+' в плане':'Пока нет планов';
     $('#todayDateText').textContent = shortDate(currentDate);
+    const phase=new Date().getHours();
+    $('#dayCover').dataset.phase=phase<6||phase>=21?'night':phase<12?'dawn':phase<17?'day':'dusk';
     $('#todayScheduleTitle').textContent = 'План дня';
     $('#todayClassCount').textContent = String(classes.length+tasks.length);
     $('#focusValue').closest('.compact-load-card').hidden=!load.occupied;
@@ -1100,27 +1228,10 @@
     $('#dayStatusText').textContent = !working ? 'ВЫХОДНОЙ' : pctRaw > 100 ? 'ПЕРЕГРУЗ' : classes.length || tasks.length ? 'ПЛАН ДНЯ' : 'СВОБОДНЫЙ ДЕНЬ';
     $('#statusDot').dataset.state = !working ? 'off' : pctRaw > 100 ? 'over' : classes.length || tasks.length ? 'on' : 'idle';
 
-    let nextClass = isToday && classes.find(event=>event.allDay || nowMinutes()<toMinutes(event.end));
-    if (isToday && !nextClass) {
-      nextClass=data.externalCalendars.filter(c=>c.enabled).flatMap(c=>c.events)
-        .filter(e=>e.date>key).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start))[0];
-    }
-    if (nextClass && isToday) {
-      $('#nextClassCard').classList.remove('hidden');
-      $('#nextClassCard .next-class-time span').textContent=nextClass.date===key?'Ближайшее событие':shortDate(dateFromKey(nextClass.date));
-      const live = nextClass.date===key && nowMinutes() >= toMinutes(nextClass.start) && nowMinutes() < toMinutes(nextClass.end);
-      $('#nextClassTime').textContent = nextClass.allDay ? 'Весь день' : `${live ? 'Сейчас' : nextClass.start} · ${nextClass.end}`;
-      $('#nextClassTitle').textContent = nextClass.subject;
-      $('#nextClassMeta').textContent = [nextClass.calendarId==='campus'?nextClass.type:nextClass.calendarName, nextClass.teacher, nextClass.room].filter(Boolean).join(' · ') || 'Событие календаря';
-      $('#nextClassOpenBtn').dataset.uniId = nextClass.id;
-    } else {
-      $('#nextClassCard').classList.add('hidden'); $('#nextClassOpenBtn').dataset.uniId = '';
-    }
-
-    const timeline = [];
-    for (const event of classes) timeline.push({ kind: 'class', item: event, start: toMinutes(event.start), end: toMinutes(event.end) });
-    for (const task of tasks) timeline.push({ kind: 'task', item: task, start: toMinutes(task.scheduledStart), end: toMinutes(task.scheduledStart) + task.duration });
-    timeline.sort((a, b) => a.start - b.start || (a.kind === 'class' ? -1 : 1));
+    renderNext(isToday,key);
+    publishWidgets();
+    $('#goToday').hidden=isToday;
+    const timeline=getAgendaItemsForDate(currentDate,true);
     $('#todayScheduleTimeline').innerHTML = timeline.length ? timeline.map((entry) => entry.kind === 'class' ? renderHomeUniversityEvent(entry.item) : renderHomeTask(entry.item)).join('') : emptyState(c&&!c.known[key]?'Расписание пока недоступно':'На этот день ничего не назначено', 'Нажми «+», чтобы добавить задачу.');
     $('#inboxSection').hidden=!inbox.length;
     $('#inboxCount').textContent = String(inbox.length);
@@ -1154,6 +1265,7 @@
 
   function renderCalendar() {
     const monday = getWeekStart(currentDate);
+    renderOverview(monday); showMatches();
     $('#weekRange').textContent = `${shortDate(monday)} — ${shortDate(addDays(monday, 6))}`;
     $('#weekStrip').innerHTML = Array.from({ length: 7 }, (_, index) => {
       const day = addDays(monday, index); const key = dateKey(day); const count = getAgendaItemsForDate(key, false).length;
@@ -1162,7 +1274,7 @@
     }).join('');
     const load = dayLoad(currentDate); const pctRaw = workingCapacityMinutes() ? Math.round((load.occupied / workingCapacityMinutes()) * 100) : 0;
     $('#calendarDateLabel').textContent = dateKey(currentDate) === todayKey() ? 'Сегодня' : longDate(currentDate);
-    $('#calendarLoadLabel').textContent = `${formatDuration(load.work)} задачи${load.classWork ? ` + ${formatDuration(load.classWork)} календарь` : ''}${load.reserve ? ` + ${formatDuration(load.reserve)} резерв` : ''} · ${load.tasks.length} задач · ${load.classes.length} событий${pctRaw > 100 ? ` · перегруз ${pctRaw - 100}%` : ''}`;
+    $('#calendarLoadLabel').textContent = formatDuration(load.occupied)+' занято · '+(load.tasks.length+load.classes.length)+' '+formatCount(load.tasks.length+load.classes.length,'запись','записи','записей');
     $('#calendarLoadValue').textContent = `${Math.min(100, Math.max(0, pctRaw))}%`;
     const agenda = getAgendaItemsForDate(currentDate, true);
     const unknown=campusCalendar()?.campus && !campusCalendar().campus.known[dateKey(currentDate)];
@@ -1233,7 +1345,7 @@
   async function fetchExternalCalendarFeed() {
     throw new Error('Ссылки календарей отключены. Импортируй локальный .ics-файл.');
   }
-  async function addExternalCalendarFeed() { showToast('В 13.1.0 календарь добавляется только из локального .ics-файла.'); return false; }
+  async function addExternalCalendarFeed() { showToast('В 14.0.0 календарь добавляется только из локального .ics-файла.'); return false; }
   async function refreshExternalCalendar() { return false; }
   async function refreshExternalCalendars() { return false; }
   function scheduleExternalCalendarSync() { return false; }
@@ -1581,6 +1693,7 @@
   }
 
   function bindEvents() {
+    bindAgenda();
     $('#dayRail').onclick=e=>{const b=e.target.closest('[data-date]'); if (b) updateDateFromInput(b.dataset.date);};
     $('#tabAdd').addEventListener('click', () => openTaskSheet());
     $('#todayIcsInput').addEventListener('change', (event) => {
@@ -1589,7 +1702,7 @@
       files.slice(0, 20).forEach(importExternalCalendarFile);
       event.target.value = '';
     });
-    $('#nextClassOpenBtn')?.addEventListener('click', () => { const id = $('#nextClassOpenBtn').dataset.uniId; if (id) openUniversityEvent(id); });
+
     $('#profileSaveBtn').addEventListener('click', saveProfileName);
     $('#profileAvatarInput').addEventListener('change', async (event) => {
       const file = event.target.files?.[0];
@@ -1621,7 +1734,7 @@
     $('#calendarAgenda').addEventListener('click', handleDelegatedActions); $('#allTaskList').addEventListener('click', handleDelegatedActions);
     $('#closeUniversityEvent').onclick = () => closeModal('universityEventBackdrop');
     $('#addTaskFromUniversityEventBtn').onclick = () => { if (selectedUniversityEventId) addTaskFromUniversityEvent(selectedUniversityEventId); };
-    $('#weekStrip').addEventListener('click', (event) => { const button = event.target.closest('[data-day]'); if (!button) return; currentDate = startOfDay(dateFromKey(button.dataset.day)); renderAll(); });
+    $('#weekStrip').addEventListener('click', (event) => { const button = event.target.closest('[data-day]'); if (!button) return; weekList=false; currentDate = startOfDay(dateFromKey(button.dataset.day)); renderAll(); });
     $('#taskSearch').addEventListener('input', renderTasks); $('#filterButton').addEventListener('click', () => { const popover = $('#filterPopover'); popover.hidden = !popover.hidden; });
     $('#filterPopover').addEventListener('click', (event) => { const button = event.target.closest('[data-filter]'); if (!button) return; activeFilter = button.dataset.filter; $('#filterPopover').hidden = true; renderTasks(); });
 
@@ -1713,6 +1826,8 @@
   }
 
   function handleDelegatedActions(event) {
+    const add=event.target.closest('[data-add-task-uni]');
+    if(add){addTaskFromUniversityEvent(add.dataset.addTaskUni);return;}
     const uniButton = event.target.closest('[data-open-uni-event]');
     if (uniButton) { event.stopPropagation(); openUniversityEvent(uniButton.dataset.openUniEvent); return; }
     const target = event.target.closest('[data-toggle-task], [data-edit-task]'); if (!target) return;
@@ -1947,10 +2062,11 @@
     }).join('');
     const {workStart,workEnd}=settingsMinutes(), free=$('#freeSlot');
     free.hidden=true;
-    if (!isWorkingDay(currentDate)||key<todayKey()) return;
+    const source=campusCalendar()?.campus;
+    if (!isWorkingDay(currentDate)||key<todayKey()||(source && !source.known[key])) return;
     for (let t=workStart;t+30<=workEnd;t+=15) {
       if (validateManualSlot({},key,hm(t),30)) continue;
-      free.textContent='Свободно с '+hm(t)+' до '+hm(t+30)+'   ·   + Задача';
+      free.textContent='＋  Задача в окно  '+hm(t)+'–'+hm(t+30);
       free.hidden=false;
       free.onclick=()=>openTaskSheet(null,{scheduledDate:key,scheduledStart:hm(t),duration:30});
       break;
@@ -1973,6 +2089,8 @@
         resetFocusTimer(); focusTaskId=null;
         currentDate=startOfDay(new Date());activeFilter='all';
         $('#taskForm').reset();
+        $('#scheduleQuery').value=''; $('#taskSearch').value='';
+        weekList=false;
         $('#universityEventTitle').textContent='';
         $('#universityEventDetails').replaceChildren();
         $('#nextClassTitle').textContent='';
@@ -2029,7 +2147,7 @@
 
   // Lightweight QA hooks used only by automated regression tests.
   if (globalThis.__TAVRIMO_QA__) globalThis.__TAVRIMO_TEST__ = {
-    getData: () => clone(data),
+    getData: () => clone(data), upcomingRows, matchingEvents, dayLoad,
     setData: (raw) => { data = normalizeData(raw); },
     setCurrentViewForTest: (view) => { currentView = view; renderChrome(); },
     renderChrome,

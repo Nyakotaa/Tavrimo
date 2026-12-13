@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tests = [
   'test_manual_scheduling.mjs',
+  'test_agenda14.mjs',
   'test_calendar_migration_12_4_0.mjs',
   'test_external_calendar_features.mjs',
   'test_profile_12_4_0.mjs',
@@ -29,4 +30,4 @@ process.stdout.write('\nRegression summary: ' + passed + '/' + tests.length + ' 
 if (failed.length) {
   for (const item of failed) process.stderr.write('FAILED ' + item.test + ' (status=' + item.status + ', signal=' + (item.signal || 'none') + ')\n');
   process.exitCode = 1;
-} else process.stdout.write('All current Tavrimo 13.1.0 regression tests passed.\n');
+} else process.stdout.write('All current Tavrimo 14.0.0 regression tests passed.\n');

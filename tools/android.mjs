@@ -38,3 +38,28 @@ edit(res+'/values/styles.xml',s=>s.replace('<item name="android:background">@dra
   '<item name="windowSplashScreenBackground">#101618</item>\n        <item name="windowSplashScreenAnimatedIcon">@drawable/tavrimo_cup</item>\n        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>'));
 const plugins=JSON.parse(readFileSync(main+'/assets/capacitor.plugins.json'));
 if(!plugins.some(p=>p.pkg==='@capacitor/local-notifications')) throw Error('Missing notifications plugin');
+
+// Both providers consume an on-device snapshot from the same Capacitor plugin.
+const pkg=main+'/java/app/tavrimo/planner';
+copyFileSync('widgets/java/PlannerWidgets.java',pkg+'/PlannerWidgets.java');
+for(const folder of ['xml','layout','drawable']){
+  mkdirSync(res+'/'+folder,{recursive:true});
+  for(const name of readdirSync('widgets/res/'+folder)){
+    copyFileSync('widgets/res/'+folder+'/'+name,res+'/'+folder+'/'+name);
+  }
+}
+edit(pkg+'/MainActivity.java',s=>s.replace('extends BridgeActivity {}',`extends BridgeActivity {
+    @Override public void onCreate(android.os.Bundle state) {
+        registerPlugin(PlannerWidgets.class);
+        super.onCreate(state);
+    }
+}`));
+edit(main+'/AndroidManifest.xml',s=>{
+  if(s.includes('PlannerWidgets$Day')) return s;
+  const receivers=[['Day','План дня'],['Classes','Пары']].map(([kind,label])=>`
+    <receiver android:name=".PlannerWidgets$${kind}" android:exported="false" android:label="Tavrimo · ${label}">
+        <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+        <meta-data android:name="android.appwidget.provider" android:resource="@xml/tavrimo_widget_info"/>
+    </receiver>`).join('');
+  return s.replace('</application>', receivers+'\n    </application>');
+});
