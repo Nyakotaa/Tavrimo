@@ -1,18 +1,21 @@
 {
   "name": "tavrimo",
   "private": true,
-  "version": "13.0.0",
+  "version": "13.1.0",
   "scripts": {
     "build": "node tools/mobile-build.mjs",
-    "test": "node tools/run_regression.mjs && node --test sync-service/campus.test.mjs",
+    "test": "node tools/run_regression.mjs && node --test sync-service/campus.test.mjs accounts/merge.test.mjs",
     "sync": "npm run build && cap sync",
-    "android:prepare": "npm run build && node tools/android.mjs"
+    "android:prepare": "npm run build && node tools/android.mjs",
+    "cloud:build": "node tools/cloud-build.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.7.1",
     "@capacitor/core": "^8.7.1",
     "@capacitor/ios": "^8.7.1",
-    "@capacitor/local-notifications": "^8.3.1"
+    "@capacitor/local-notifications": "^8.3.1",
+    "fflate": "^0.8.4",
+    "firebase": "^12.19.0"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.7.1",

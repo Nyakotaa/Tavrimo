@@ -88,3 +88,17 @@ body:has(dialog[open]){overflow:hidden}
 #nextClassCard .next-class-copy{grid-column:1;min-width:0}
 #nextClassCard .next-class-copy strong{font-size:17px}
 #nextClassOpenBtn{grid-column:2;grid-row:1/3;width:44px;height:44px}
+
+#accountBox{padding:18px;border-radius:20px;background:var(--surface);margin-bottom:18px;overflow-wrap:anywhere}
+#accountBox h2{font-size:20px;letter-spacing:-.03em;margin:0 0 8px}
+#accountAddress{color:var(--blue)}
+#accountBox p{font-size:14px;color:var(--muted);line-height:1.45;margin:8px 0 16px}
+#accountBox label{display:block;font-size:14px;color:var(--text);margin:14px 0}
+#accountBox input{display:block;font-size:16px;width:100%;margin-top:7px;padding:13px;border-radius:12px;background:var(--bg);color:var(--text)}
+#accountBox button{font-size:14px;min-height:44px;white-space:normal;line-height:1.4}
+#accountBox button:not(.wide){display:block;background:none;border:0;color:var(--blue);text-align:left;padding:9px 0}
+#accountBox .accountRow{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px}
+#accountBox #accountLogout{color:#ffb5a4}
+#accountBox[aria-busy=true]{opacity:.75;pointer-events:none}
+#accountConflict{border-left:3px solid var(--accent);padding-left:12px;margin:12px 0}
+#accountConflict p{color:var(--text);margin-bottom:0}
