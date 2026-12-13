@@ -1,10 +1,10 @@
 {
-  "name": "tavrimo-rea-sync-gateway",
-  "version": "1.0.13",
+  "name": "tavrimo-campus",
+  "version": "13.0.0",
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=24"
   },
   "scripts": {
     "start": "node server.mjs",
@@ -12,7 +12,6 @@
     "test": "node ../tools/run_regression.mjs"
   },
   "dependencies": {
-    "express": "^5.1.0",
-    "playwright": "1.55.0"
+    "express": "^5.1.0"
   }
 }

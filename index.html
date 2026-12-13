@@ -3,20 +3,22 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#121212" />
+  <meta name="theme-color" content="#101618" />
   <meta name="description" content="Tavrimo — приложение для личного планирования: календарь, задачи и фокус-сессии." />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Tavrimo" />
   <meta name="mobile-web-app-capable" content="yes" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <script src="config.js?v=12.4.0" defer></script>
+  <script src="config.js?v=13.0.0" defer></script>
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon-v17.png" />
   <link rel="icon" href="assets/icons/favicon-32.png" type="image/png" sizes="32x32" />
-  <link rel="stylesheet" href="style.css?v=12.4.0" />
-  <link rel="stylesheet" href="spotify-dark.css?v=12.4.0" />
-  <link rel="stylesheet" href="calendar-update.css?v=12.4.0" />
+  <link rel="stylesheet" href="style.css?v=13.0.0" />
+  <link rel="stylesheet" href="spotify-dark.css?v=13.0.0" />
+  <link rel="stylesheet" href="calendar-update.css?v=13.0.0" />
   <title>Tavrimo — личное планирование</title>
+  <link rel="stylesheet" href="mobile.css?v=13.0.0">
+  <script defer src="campus.js?v=13.0.0"></script>
 </head>
 <body class="app-booting" aria-busy="true">
   <div class="startup-splash" id="startupSplash" role="status" aria-live="polite" aria-atomic="true">
@@ -32,7 +34,9 @@
   </div>
   <div class="app-shell" id="appShell">
     <header class="topbar" id="topbar">
+      <div class="mast"><img src="assets/branding/tavrimo-cup-mark.png" alt="">Tavrimo</div>
       <span class="topbar-context" id="headerContext">Сегодня</span>
+      <button id="bell" aria-label="Напоминания" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10a7 7 0 0 1 14 0c0 5 2 5 2 7H3c0-2 2-2 2-7M10 20q2 2 4 0"/></svg></button>
     </header>
 
     <main class="screen" id="screen" tabindex="-1">
@@ -48,17 +52,18 @@
           </button>
         </div>
 
+        <div id="dayRail" aria-label="Дни недели"></div>
         <section class="next-class-card hidden" id="nextClassCard" aria-live="polite">
           <div class="next-class-time"><span>БЛИЖАЙШЕЕ СОБЫТИЕ</span><strong id="nextClassTime">—</strong></div>
           <div class="next-class-copy"><strong id="nextClassTitle">—</strong><small id="nextClassMeta">—</small></div>
           <button class="next-class-action" id="nextClassOpenBtn" type="button" aria-label="Открыть событие">›</button>
         </section>
 
-        <label class="today-ics-import secondary-button wide file-action" id="todayIcsImportAction">
-          <span>＋ Импортировать .ics</span>
-          <input type="file" id="todayIcsInput" accept=".ics,text/calendar,application/ics" multiple />
-        </label>
-
+        <button id="campusOpen" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5zM6 11v6q6 5 12 0v-6M22 9v8"/></svg>
+          <span><strong id="campusName">Расписание вуза</strong><small id="campusHint">Выбрать вуз и группу</small></span><span aria-hidden="true">›</span>
+        </button>
+        <button type="button" id="freeSlot" hidden></button>
         <section class="section schedule-primary-section">
           <div class="section-header">
             <div><p class="section-kicker">РАСПИСАНИЕ</p><h2 id="todayScheduleTitle">Сегодня</h2></div>
@@ -169,7 +174,7 @@
             <span class="feature-icon gray" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></span><span><strong>Настройки</strong><small>Рабочее время и данные</small></span><span class="chevron">›</span>
           </button>
         </div>
-        <div class="app-version">Tavrimo <span id="appVersionLabel">v12.4.0</span></div>
+        <div class="app-version">Tavrimo <span id="appVersionLabel">v13.0.0</span></div>
       </section>
     </main>
 
@@ -267,13 +272,44 @@
         <section class="settings-group"><h3>Расстановка</h3><label><span>Резерв после задачи</span><select id="bufferInput"><option value="0">Без</option><option value="5">5 мин</option><option value="10">10 мин</option><option value="15">15 мин</option></select></label><label><span>Фокус по умолчанию</span><select id="blockInput"><option value="25">25 мин</option><option value="50">50 мин</option><option value="90">1 ч 30</option><option value="120">2 ч</option></select></label><label><span>Разрешить выходные</span><input type="checkbox" id="weekendsInput" /></label></section>
         <section class="settings-group"><h3>Внешний вид</h3><button class="ios-action" type="button" id="onboardingHelpBtn"><span>Показать обучение</span><span>›</span></button><label><span>Оформление</span><select id="appearanceInput" disabled aria-describedby="appearanceHelp"><option value="dark" selected>Тёмная тема Tavrimo</option></select><small id="appearanceHelp" class="field-note">Единое оформление Tavrimo Dark</small></label></section>
         
-        <section class="settings-group"><h3>Данные</h3><button class="ios-action" type="button" id="exportBtn"><span>Экспортировать</span><span>›</span></button><label class="ios-action file-action"><span>Импортировать</span><span>›</span><input type="file" id="importInput" accept=".json,application/json" /></label><button class="ios-action danger-text" type="button" id="resetBtn"><span>Стереть все данные</span><span>›</span></button></section>
+        <section class="settings-group"><h3>Данные</h3><button class="ios-action" type="button" id="exportBtn"><span>Сохранить копию JSON</span><span>›</span></button><label class="ios-action file-action"><span>Восстановить копию JSON</span><span>›</span><input type="file" id="importInput" accept=".json,application/json" /></label><button class="ios-action danger-text" type="button" id="resetBtn"><span>Стереть все данные</span><span>›</span></button></section>
         <button class="primary-button wide" type="submit">Готово</button>
       </form>
     </section>
   </div>
 
 
-  <script src="app.js?v=12.4.0" defer></script>
+  <dialog id="campusDialog">
+    <form method="dialog"><button aria-label="Закрыть">×</button></form>
+    <section id="campusPanel">
+      <h2>Расписание</h2>
+      <div id="connected" hidden>
+        <strong id="connectedName"></strong><p id="coverage"></p>
+        <button class="secondary-button" id="reloadWeek">Обновить</button>
+        <button id="unlink">Отключить</button>
+      </div>
+      <label>Университет<input type="search" id="uniQuery" autocomplete="off" placeholder="Название или город"></label>
+      <div id="uniResults"></div>
+      <label>Группа<input type="search" id="groupQuery" autocomplete="off" disabled placeholder="Например, ГГ01/26б" maxlength="100"></label>
+      <div id="groupResults"></div>
+      <p role="status" id="campusStatus"></p>
+      <p>Данные Vuzio · Время местное для вуза. При поиске сервер передаёт в Vuzio вуз и запрос группы.</p>
+        <label class="today-ics-import secondary-button wide file-action" id="todayIcsImportAction">
+          <span>Добавить личный календарь (.ics)</span>
+          <input type="file" id="todayIcsInput" accept=".ics,text/calendar,application/ics" multiple />
+        </label>
+
+
+    </section>
+    <section id="alertPanel" hidden>
+      <h2>Напоминания</h2>
+      <p>Для занятий, задач с назначенным временем, сроков сдачи и окончания фокуса.</p>
+      <label>Когда напомнить<select id="lead"><option value="5">За 5 минут</option><option value="15" selected>За 15 минут</option><option value="30">За 30 минут</option><option value="60">За час</option></select></label>
+      <button class="primary-button wide" id="enableAlerts">Включить уведомления</button>
+      <p role="status" id="alertStatus"></p>
+      <div id="alertList"></div>
+    </section>
+  </dialog>
+  <script src="app.js?v=13.0.0" defer></script>
 </body>
 </html>

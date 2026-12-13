@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '12.4.0';
+  const APP_VERSION = '13.0.0';
   const SCHEMA_VERSION = 17;
   const STORAGE_KEY = 'tavrimo-planner-v17';
   const LEGACY_KEYS = [
@@ -21,7 +21,7 @@
   const ONBOARDING_KEY = 'tavrimo-onboarding-v1';
   const ONBOARDING_STEPS = [
     { target: '#todayDateChip', view: 'today', icon: '01', title: 'Выбирай день', text: 'Нажми на дату, чтобы открыть любой день и посмотреть его события и задачи.' },
-    { target: '#todayIcsImportAction', view: 'today', icon: '02', title: 'Добавляй календарь', text: 'Импортируй файл .ics с устройства. События останутся доступны офлайн.' },
+    { target: '#campusOpen', view: 'today', icon: '02', title: 'Добавляй календарь', text: 'Выбери вуз и группу. Здесь же можно добавить календарь из файла.' },
     { target: '#tabAdd', view: 'today', icon: '03', title: 'Добавляй задачи', text: 'Кнопка «+» открывает создание задачи. Время назначаешь вручную.' },
     { target: '[data-view="calendar"]', view: 'calendar', icon: '04', title: 'Смотри неделю', text: 'Все календарные события и задачи собраны в одном недельном обзоре.' },
     { target: '[data-view="tasks"]', view: 'tasks', icon: '05', title: 'Управляй задачами', text: 'Поиск и фильтры помогают быстро найти нужную задачу.' },
@@ -540,7 +540,7 @@
     const list = Array.isArray(rawCalendars) ? rawCalendars.slice(0, 20) : [];
     return list.map((raw, index) => {
       const provider = ['google', 'outlook', 'apple', 'ics', 'other'].includes(raw?.provider) ? raw.provider : 'ics';
-      // All imported sources are local snapshots in 12.4.0.
+      // All imported sources are local snapshots in 13.0.0.
       const sourceType = 'file';
       const feedUrl = '';
       const id = String(raw?.id || `calendar-${index + 1}`).trim().slice(0, 100) || `calendar-${index + 1}`;
@@ -549,6 +549,7 @@
       const events = (Array.isArray(raw?.events) ? raw.events.slice(0, 5000) : []).map((event, eventIndex) => normalizeExternalCalendarEvent(event, id, name, eventIndex, usedIds)).filter(Boolean);
       return {
         id, name, provider, sourceType, feedUrl,
+        ...(id==='campus' && /^[a-f0-9]{32}$/.test(raw.campus?.id) && typeof raw.campus.name==='string' && raw.campus.known ? {campus:raw.campus} : {}),
         enabled: raw?.enabled !== false,
         color: ['#1ed760', '#539df5', '#b99bff', '#ffa42b', '#f3727f', '#42c8c8'].includes(String(raw?.color || '').toLowerCase()) ? String(raw.color).toLowerCase() : ['#539df5', '#b99bff', '#ffa42b', '#f3727f'][index % 4],
         importedAt: safeIso(raw?.importedAt, new Date().toISOString()),
@@ -735,7 +736,7 @@
       for (const task of repaired.tasks) {
         if (task.done || !task.scheduledDate || !task.scheduledStart) continue;
         const start = toMinutes(task.scheduledStart); const end = start + task.duration + Number(repaired.settings.buffer || 0);
-        const extConflict = (repaired.externalCalendars || []).filter((calendar) => calendar.enabled !== false).flatMap((calendar) => calendar.events || []).find((event) => event.date === task.scheduledDate && !event.transparent && start < (event.allDay ? 1440 : toMinutes(event.end)) && end > (event.allDay ? 0 : toMinutes(event.start)));
+        const extConflict = (repaired.externalCalendars || []).filter((calendar) => calendar.enabled !== false && calendar.id !== 'campus').flatMap((calendar) => calendar.events || []).find((event) => event.date === task.scheduledDate && !event.transparent && start < (event.allDay ? 1440 : toMinutes(event.end)) && end > (event.allDay ? 0 : toMinutes(event.start)));
         if (extConflict) {
           task.scheduledDate = null; task.scheduledStart = null; task.locked = false; changed = true;
         }
@@ -780,6 +781,7 @@
   function saveData() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      campus?.schedule();
       return true;
     } catch {
       showToast('Не удалось сохранить данные на устройстве.');
@@ -937,6 +939,7 @@
 
   function resetAllData() {
     data = clone(DEFAULTS);
+    campus?.stop();
     [STORAGE_KEY, ...LEGACY_KEYS].forEach((key) => localStorage.removeItem(key));
     currentDate = startOfDay(new Date()); activeFilter = 'all'; resetFocusTimer(); closeAllModals(); saveData(); renderAll();
     showToast('Данные очищены.');
@@ -968,8 +971,17 @@
     const buffer = Number(data.settings.buffer || 0);
     const work = tasks.reduce((sum, task) => sum + task.duration, 0);
     const reserve = tasks.length * buffer;
-    const classWork = classes.filter((event) => !event.transparent).reduce((sum, event) => sum + Math.max(0, (event.allDay ? 1440 : toMinutes(event.end)) - (event.allDay ? 0 : toMinutes(event.start))), 0);
-    return { tasks, classes, work, reserve, classWork, occupied: work + reserve + classWork };
+    const busy=classes.filter(e=>!e.transparent).map(e=>e.allDay?[0,1440]:[toMinutes(e.start),toMinutes(e.end)]);
+    const union=spans=>{
+      let end=0, minutes=0;
+      for (const [a,b] of spans.sort((x,y)=>x[0]-y[0])) {
+        minutes+=Math.max(0,b-Math.max(a,end)); end=Math.max(end,b);
+      }
+      return minutes;
+    };
+    const classWork=union(busy);
+    const occupied=union([...busy,...tasks.map(t=>[toMinutes(t.scheduledStart),toMinutes(t.scheduledStart)+t.duration+buffer])]);
+    return { tasks, classes, work, reserve, classWork, occupied };
   }
 
   function taskIsOverdue(task) {
@@ -1047,7 +1059,7 @@
     selectedUniversityEventId = String(id);
     $('#universityEventKicker').textContent = event.calendarKind === 'external' ? event.calendarName || 'КАЛЕНДАРЬ' : event.type || 'ПАРА';
     $('#universityEventTitle').textContent = event.subject;
-    $('#universityEventDetails').innerHTML = `\n      <div><span>Дата</span><strong>${escapeHtml(longDate(dateFromKey(event.date)))}</strong></div>\n      <div><span>Время</span><strong>${event.allDay ? 'Весь день' : `${escapeHtml(event.start)}–${escapeHtml(event.end)}`}</strong></div>\n      ${event.teacher ? `<div><span>Преподаватель</span><strong>${escapeHtml(event.teacher)}</strong></div>` : ''}\n      ${event.room ? `<div><span>Аудитория</span><strong>${escapeHtml(event.room)}</strong></div>` : ''}\n      ${event.note ? `<div class="uni-detail-note"><span>Примечание</span><small>${escapeHtml(event.note).slice(0, 400)}</small></div>` : ''}`;
+    $('#universityEventDetails').innerHTML = `\n      <div><span>Дата</span><strong>${escapeHtml(longDate(dateFromKey(event.date)))}</strong></div>\n      <div><span>Время</span><strong>${event.allDay ? 'Весь день' : `${escapeHtml(event.start)}–${escapeHtml(event.end)} · ${formatDuration(toMinutes(event.end)-toMinutes(event.start))}`}</strong></div>\n      ${event.teacher ? `<div><span>Преподаватель</span><strong>${escapeHtml(event.teacher)}</strong></div>` : ''}\n      ${event.room ? `<div><span>Аудитория</span><strong>${escapeHtml(event.room)}</strong></div>` : ''}\n      ${event.note ? `<div class="uni-detail-note"><span>Примечание</span><small>${escapeHtml(event.note).slice(0, 400)}</small></div>` : ''}`;
     openModal('universityEventBackdrop');
   }
 
@@ -1069,34 +1081,35 @@
     const capacity = workingCapacityMinutes(); const pctRaw = capacity ? Math.round((load.occupied / capacity) * 100) : 0; const pct = Math.min(100, Math.max(0, pctRaw));
     const isToday = key === todayKey(); const working = isWorkingDay(currentDate);
     const classes = allCalendarEventsForDate(currentDate); const tasks = getScheduled(currentDate, true);
-    $('#todayEyebrow').textContent = classes.length ? 'КАЛЕНДАРЬ' : 'ПЛАН ДНЯ';
-    $('#todayTitle').textContent = isToday ? getGreeting(new Date().getHours(), data.settings.displayName) : longDate(currentDate);
-    const summaryBits = [];
-    if (isToday) summaryBits.push(longDate(currentDate));
-    if (!working) summaryBits.push('Выходной день.');
-    if (!data.externalCalendars.some((calendar) => calendar.enabled && calendar.events.length)) summaryBits.push('Импортируй .ics, чтобы добавить события в календарь.');
-    else if (!classes.length) summaryBits.push('Событий календаря в этот день нет.');
-    if (inbox.length) summaryBits.push(`${inbox.length} ${formatCount(inbox.length, 'задача', 'задачи', 'задач')} без времени.`);
-    $('#todaySubtitle').textContent = summaryBits.join(' ') || 'События календаря и задачи — в одном плане.';
+    renderRail(key);
+    $('#todayEyebrow').textContent = isToday?getGreeting(new Date().getHours(),data.settings.displayName):shortDate(currentDate);
+    $('#todayTitle').textContent = new Intl.DateTimeFormat('ru-RU',{weekday:'long'}).format(currentDate);
+    const c=campusCalendar()?.campus;
+    const conflict=tasks.some(t=>!t.done && calendarConflict(key,toMinutes(t.scheduledStart),toMinutes(t.scheduledStart)+t.duration));
+    $('#todaySubtitle').textContent = conflict?'Задача пересекается с событием':c && !c.known[key]?'Нет данных вуза на этот день':load.occupied?formatDuration(load.occupied)+' в плане':'Пока нет планов';
     $('#todayDateText').textContent = shortDate(currentDate);
-    $('#todayScheduleTitle').textContent = isToday ? 'Сегодня' : longDate(currentDate);
-    $('#todayClassCount').textContent = String(classes.length);
+    $('#todayScheduleTitle').textContent = 'План дня';
+    $('#todayClassCount').textContent = String(classes.length+tasks.length);
+    $('#focusValue').closest('.compact-load-card').hidden=!load.occupied;
     $('#focusValue').textContent = `${pct}%`; $('#focusRingValue').textContent = `${pct}%`;
-    const taskLoadLabel = `${formatDuration(load.work)} задачи${load.reserve ? ` + ${formatDuration(load.reserve)} резерв` : ''}`;
-    const classLabel = load.classWork ? ` + ${formatDuration(load.classWork)} календарь` : '';
-    $('#focusLabel').textContent = `${taskLoadLabel}${classLabel} из ${formatDuration(capacity)}${pctRaw > 100 ? ` · перегруз ${pctRaw - 100}%` : ''}`;
+    $('#focusLabel').textContent = formatDuration(load.occupied)+' занято из '+formatDuration(capacity);
     $('#focusProgress').style.width = `${pct}%`; $('#focusRing').style.setProperty('--ring-pct', `${pct * 3.6}deg`);
     $('#focusProgress').dataset.over = pctRaw > 100 ? 'true' : 'false'; $('#focusRing').dataset.over = pctRaw > 100 ? 'true' : 'false';
     $('#dayStatusText').textContent = !working ? 'ВЫХОДНОЙ' : pctRaw > 100 ? 'ПЕРЕГРУЗ' : classes.length || tasks.length ? 'ПЛАН ДНЯ' : 'СВОБОДНЫЙ ДЕНЬ';
     $('#statusDot').dataset.state = !working ? 'off' : pctRaw > 100 ? 'over' : classes.length || tasks.length ? 'on' : 'idle';
 
-    const nextClass = isToday ? classes.find((event) => nowMinutes() < toMinutes(event.end)) : classes[0];
-    if (nextClass) {
+    let nextClass = isToday && classes.find(event=>event.allDay || nowMinutes()<toMinutes(event.end));
+    if (isToday && !nextClass) {
+      nextClass=data.externalCalendars.filter(c=>c.enabled).flatMap(c=>c.events)
+        .filter(e=>e.date>key).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start))[0];
+    }
+    if (nextClass && isToday) {
       $('#nextClassCard').classList.remove('hidden');
-      const live = isToday && nowMinutes() >= toMinutes(nextClass.start) && nowMinutes() < toMinutes(nextClass.end);
+      $('#nextClassCard .next-class-time span').textContent=nextClass.date===key?'Ближайшее событие':shortDate(dateFromKey(nextClass.date));
+      const live = nextClass.date===key && nowMinutes() >= toMinutes(nextClass.start) && nowMinutes() < toMinutes(nextClass.end);
       $('#nextClassTime').textContent = nextClass.allDay ? 'Весь день' : `${live ? 'Сейчас' : nextClass.start} · ${nextClass.end}`;
       $('#nextClassTitle').textContent = nextClass.subject;
-      $('#nextClassMeta').textContent = [nextClass.calendarKind === 'external' ? nextClass.calendarName : nextClass.type, nextClass.teacher, nextClass.room].filter(Boolean).join(' · ') || 'Событие календаря';
+      $('#nextClassMeta').textContent = [nextClass.calendarId==='campus'?nextClass.type:nextClass.calendarName, nextClass.teacher, nextClass.room].filter(Boolean).join(' · ') || 'Событие календаря';
       $('#nextClassOpenBtn').dataset.uniId = nextClass.id;
     } else {
       $('#nextClassCard').classList.add('hidden'); $('#nextClassOpenBtn').dataset.uniId = '';
@@ -1106,13 +1119,14 @@
     for (const event of classes) timeline.push({ kind: 'class', item: event, start: toMinutes(event.start), end: toMinutes(event.end) });
     for (const task of tasks) timeline.push({ kind: 'task', item: task, start: toMinutes(task.scheduledStart), end: toMinutes(task.scheduledStart) + task.duration });
     timeline.sort((a, b) => a.start - b.start || (a.kind === 'class' ? -1 : 1));
-    $('#todayScheduleTimeline').innerHTML = timeline.length ? timeline.map((entry) => entry.kind === 'class' ? renderHomeUniversityEvent(entry.item) : renderHomeTask(entry.item)).join('') : emptyState(data.externalCalendars.some((calendar) => calendar.enabled) ? 'На этот день нет событий.' : 'Календарь пока пуст.', data.externalCalendars.some((calendar) => calendar.enabled) ? 'Если есть задачи, они появятся ниже.' : 'Импортируй календарь .ics с экрана «Сегодня».');
+    $('#todayScheduleTimeline').innerHTML = timeline.length ? timeline.map((entry) => entry.kind === 'class' ? renderHomeUniversityEvent(entry.item) : renderHomeTask(entry.item)).join('') : emptyState(c&&!c.known[key]?'Расписание пока недоступно':'На этот день ничего не назначено', 'Нажми «+», чтобы добавить задачу.');
+    $('#inboxSection').hidden=!inbox.length;
     $('#inboxCount').textContent = String(inbox.length);
     $('#todayInbox').innerHTML = inbox.length ? inbox.slice(0, 8).map(renderInboxRow).join('') : emptyState('Входящих задач нет.', 'Все открытые задачи уже имеют ручное время.');
   }
 
   function renderHomeUniversityEvent(event) {
-    const meta = [event.calendarKind === 'external' ? event.calendarName : event.type, event.teacher, event.room].filter(Boolean).join(' · ');
+    const meta = [event.calendarId==='campus' ? event.type : event.calendarKind === 'external' ? event.calendarName : event.type, event.teacher, event.room].filter(Boolean).join(' · ');
     return `<div class="home-schedule-row university" data-home-uni="${escapeHtml(event.id)}"><button class="home-schedule-main" data-open-uni-event="${escapeHtml(event.id)}" type="button"><span class="home-time"><strong>${event.allDay ? 'Весь день' : escapeHtml(event.start)}</strong><small>${event.allDay ? '' : escapeHtml(event.end)}</small></span><span class="home-schedule-copy"><strong>${escapeHtml(event.subject)}</strong><small>${escapeHtml(meta || 'Событие')}</small></span><span class="home-chevron">›</span></button><button class="home-schedule-add" data-add-task-uni="${escapeHtml(event.id)}" type="button" aria-label="Добавить задачу к событию">＋</button></div>`;
   }
 
@@ -1129,7 +1143,7 @@
   }
 
   function renderAgendaCard(task) {
-    return `<button class="agenda-card manual" data-edit-task="${escapeHtml(task.id)}" type="button"><span class="agenda-time">${escapeHtml(task.scheduledStart)}<small>${escapeHtml(scheduleEnd(task))}</small></span><span class="agenda-main"><strong class="agenda-title">${escapeHtml(task.title)}</strong><small class="agenda-meta">${formatDuration(task.duration)} · ${escapeHtml(task.category)} · вручную · ${escapeHtml(deadlineLabel(task))}</small></span><span class="chevron">›</span></button>`;
+    return `<button class="agenda-card manual" data-edit-task="${escapeHtml(task.id)}" type="button"><span class="agenda-time">${escapeHtml(task.scheduledStart)}<small>${escapeHtml(scheduleEnd(task))}</small></span><span class="agenda-main"><strong class="agenda-title">${escapeHtml(task.title)}</strong><small class="agenda-meta">${formatDuration(task.duration)} · ${escapeHtml(task.category)} · ${escapeHtml(deadlineLabel(task))}</small></span><span class="chevron">›</span></button>`;
   }
   function renderInboxRow(task) {
     return `<div class="inbox-row"><button class="task-check" data-toggle-task="${escapeHtml(task.id)}" type="button" aria-label="Отметить выполненной">✓</button><button class="row-main" data-edit-task="${escapeHtml(task.id)}" type="button"><strong class="inbox-title">${escapeHtml(task.title)}</strong><small class="inbox-meta">${deadlineLabel(task)} · ${formatDuration(task.duration)} · ${priorityLabel(task.priority)}${taskIsOverdue(task) ? ' · нужен перенос' : ''}</small></button></div>`;
@@ -1149,11 +1163,12 @@
     $('#calendarLoadLabel').textContent = `${formatDuration(load.work)} задачи${load.classWork ? ` + ${formatDuration(load.classWork)} календарь` : ''}${load.reserve ? ` + ${formatDuration(load.reserve)} резерв` : ''} · ${load.tasks.length} задач · ${load.classes.length} событий${pctRaw > 100 ? ` · перегруз ${pctRaw - 100}%` : ''}`;
     $('#calendarLoadValue').textContent = `${Math.min(100, Math.max(0, pctRaw))}%`;
     const agenda = getAgendaItemsForDate(currentDate, true);
-    $('#calendarAgenda').innerHTML = agenda.length ? agenda.map((entry) => entry.kind === 'class' ? renderCalendarUniversityBlock(entry.item) : `<button class="calendar-block" data-edit-task="${escapeHtml(entry.item.id)}" type="button"><span class="calendar-time">${escapeHtml(entry.item.scheduledStart)}<small>${escapeHtml(scheduleEnd(entry.item))}</small></span><span class="calendar-slot manual ${entry.item.done ? 'done' : ''} ${taskIsOverdue(entry.item) ? 'overdue' : ''}"><strong>${escapeHtml(entry.item.title)}</strong><small>${formatDuration(entry.item.duration)} · вручную · ${escapeHtml(deadlineLabel(entry.item))}${entry.item.category ? ` · ${escapeHtml(entry.item.category)}` : ''}</small></span></button>`).join('') : emptyState('На этот день пусто.', 'Выбери другой день или добавь задачу через +.');
+    const unknown=campusCalendar()?.campus && !campusCalendar().campus.known[dateKey(currentDate)];
+    $('#calendarAgenda').innerHTML = agenda.length ? agenda.map((entry) => entry.kind === 'class' ? renderCalendarUniversityBlock(entry.item) : `<button class="calendar-block" data-edit-task="${escapeHtml(entry.item.id)}" type="button"><span class="calendar-time">${escapeHtml(entry.item.scheduledStart)}<small>${escapeHtml(scheduleEnd(entry.item))}</small></span><span class="calendar-slot manual ${entry.item.done ? 'done' : ''} ${taskIsOverdue(entry.item) ? 'overdue' : ''}"><strong>${escapeHtml(entry.item.title)}</strong><small>${formatDuration(entry.item.duration)} · ${escapeHtml(deadlineLabel(entry.item))}${entry.item.category ? ` · ${escapeHtml(entry.item.category)}` : ''}</small></span></button>`).join('') : emptyState(unknown?'Нет данных вуза на этот день':'Нет событий и задач.', 'Выбери другой день или добавь задачу через +.');
   }
 
   function renderCalendarUniversityBlock(event) {
-    return `<button class="calendar-block university" data-open-uni-event="${escapeHtml(event.id)}" type="button"><span class="calendar-time">${event.allDay ? 'Весь день' : escapeHtml(event.start)}<small>${event.allDay ? '' : escapeHtml(event.end)}</small></span><span class="calendar-slot university"><strong>${escapeHtml(event.subject)}</strong><small>${escapeHtml([event.calendarKind === 'external' ? event.calendarName : event.type, event.teacher, event.room].filter(Boolean).join(' · ') || 'Пара')}</small></span></button>`;
+    return `<button class="calendar-block university" data-open-uni-event="${escapeHtml(event.id)}" type="button"><span class="calendar-time">${event.allDay ? 'Весь день' : escapeHtml(event.start)}<small>${event.allDay ? '' : escapeHtml(event.end)}</small></span><span class="calendar-slot university"><strong>${escapeHtml(event.subject)}</strong><small>${escapeHtml([event.calendarId==='campus' ? event.type : event.calendarKind === 'external' ? event.calendarName : event.type, event.teacher, event.room].filter(Boolean).join(' · ') || 'Пара')}</small></span></button>`;
   }
 
   function renderTasks() {
@@ -1216,7 +1231,7 @@
   async function fetchExternalCalendarFeed() {
     throw new Error('Ссылки календарей отключены. Импортируй локальный .ics-файл.');
   }
-  async function addExternalCalendarFeed() { showToast('В 12.4.0 календарь добавляется только из локального .ics-файла.'); return false; }
+  async function addExternalCalendarFeed() { showToast('В 13.0.0 календарь добавляется только из локального .ics-файла.'); return false; }
   async function refreshExternalCalendar() { return false; }
   async function refreshExternalCalendars() { return false; }
   function scheduleExternalCalendarSync() { return false; }
@@ -1392,6 +1407,7 @@
 
   function resetFocusTimer() {
     clearInterval(focusTimer); focusTimer = null; focusRunning = false; focusEndAt = null; focusSessionDate = null;
+    campus?.schedule();
     focusPlannedMinutes = Number(data.settings.focusLength) || 25; focusRemaining = focusBaseSeconds();
     focusTaskId = $('#focusTaskSelect')?.value || null; updateFocusUI();
   }
@@ -1402,12 +1418,12 @@
     if (focusRunning) {
       tickFocusTimer();
       if (!focusRunning) return;
-      clearInterval(focusTimer); focusTimer = null; focusRunning = false; focusEndAt = null; updateFocusUI(); showToast('Фокус на паузе.');
+      clearInterval(focusTimer); focusTimer = null; focusRunning = false; focusEndAt = null; campus?.schedule(); updateFocusUI(); showToast('Фокус на паузе.');
       return;
     }
     focusTaskId = focusTaskId || selectId; focusPlannedMinutes = focusPlannedMinutes || Number(data.settings.focusLength) || 25;
     if (focusRemaining <= 0 || focusRemaining > focusBaseSeconds()) focusRemaining = focusBaseSeconds();
-    focusRunning = true; focusSessionDate = focusSessionDate || todayKey(); focusEndAt = Date.now() + focusRemaining * 1000;
+    focusRunning = true; focusSessionDate = focusSessionDate || todayKey(); focusEndAt = Date.now() + focusRemaining * 1000; campus?.schedule();
     clearInterval(focusTimer); focusTimer = setInterval(tickFocusTimer, 250); tickFocusTimer(); updateFocusUI();
   }
 
@@ -1419,6 +1435,7 @@
     const minutes = Math.max(1, Number(focusPlannedMinutes || data.settings.focusLength));
     data.focus.sessions.push({ date: focusSessionDate || todayKey(), taskId: taskId ? String(taskId) : null, minutes, completedAt: new Date().toISOString() });
     data.focus.sessions = data.focus.sessions.slice(-500); data.focus.totalMinutes = data.focus.sessions.reduce((sum, session) => sum + session.minutes, 0);
+    campus?.notify('Фокус завершён', task?.title || 'Время для перерыва', 'focus');
     focusRemaining = 0; saveData(); renderAll();
     showToast(task ? `Фокус завершён · ${task.title}` : 'Фокус-сессия завершена.');
     focusRemaining = focusBaseSeconds(); focusSessionDate = null; updateFocusUI();
@@ -1510,12 +1527,14 @@
 
         // Keep the current in-memory state if LocalStorage rejects the replacement (for example, quota exceeded).
         const previousData = data;
+        for (const c of parsed.externalCalendars) delete c.campus;
         data = parsed;
         if (!saveData()) {
           data = previousData;
           renderAll();
           return;
         }
+        campus?.stop();
         closeModal('settingsSheetBackdrop');
         renderAll();
         showToast('Данные импортированы.');
@@ -1560,6 +1579,7 @@
   }
 
   function bindEvents() {
+    $('#dayRail').onclick=e=>{const b=e.target.closest('[data-date]'); if (b) updateDateFromInput(b.dataset.date);};
     $('#tabAdd').addEventListener('click', () => openTaskSheet());
     $('#todayIcsInput').addEventListener('change', (event) => {
       const files = Array.from(event.target.files || []);
@@ -1783,7 +1803,7 @@
   }
 
   function registerServiceWorker() {
-    if (!('serviceWorker' in navigator)) return;
+    if (window.nativeAlerts || !('serviceWorker' in navigator)) return;
     window.addEventListener('load', async () => {
       try {
         swRegistration = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
@@ -1828,6 +1848,112 @@
     }, delay);
   }
 
+  let campus;
+  const campusCalendar = () => data.externalCalendars.find(c=>c.id==='campus');
+  function commitCampus(calendar) {
+    const before=data.externalCalendars;
+    const next=before.filter(c=>c.id!=='campus');
+    if (calendar) {
+      if (next.length>=20 || calendar.events.length>5000) throw new Error('quota');
+      next.push(calendar);
+    }
+    data.externalCalendars=next;
+    if (!saveData()) { data.externalCalendars=before; throw new Error('quota'); }
+    renderToday(); renderCalendar();
+  }
+  function applyWeek(group, week) {
+    const old=campusCalendar();
+    const same=old?.campus?.id===group.id;
+    const known=same?{...old.campus.known}:{};
+    const updated=new Set();
+    const name=group.name.split(' / ')[0];
+    const events=[];
+    const ids=new Set();
+    for (const day of week.days) {
+      if (!day.known) continue;
+      updated.add(day.date);
+      known[day.date]=week.checked || new Date(week.fetched).toISOString();
+      for (const lesson of day.lessons) {
+        const id='pair-'+hashString(JSON.stringify([group.id,day.date,lesson.start,lesson.subject,lesson.note]));
+        const event=normalizeExternalCalendarEvent({...lesson,id},'campus',name,events.length,ids);
+        if (!event) throw new Error('invalid lesson');
+        events.push(event);
+      }
+    }
+    const cutoff=dateKey(addDays(new Date(),-180));
+    for (const date in known) if (date<cutoff) delete known[date];
+    if (same) events.push(...old.events.filter(e=>e.date>=cutoff && !updated.has(e.date)));
+    const at=week.fetched;
+    const {id,uni,short,q}=group;
+    commitCampus({id:'campus',name,enabled:true,provider:'other',sourceType:'file',events,
+      importedAt:same?old.importedAt:new Date().toISOString(),lastSyncAt:new Date(at).toISOString(),
+      campus:{id,uni,short,q,name:group.name,known,at,full:same?old.campus.full:0,partial:same && old.campus.partial}});
+  }
+  function upcomingAlerts() {
+    const list=[];
+    for (const c of data.externalCalendars) if (c.enabled) {
+      for (const e of c.events) if (!e.allDay && !e.transparent) {
+        const zone=c.id==='campus' && c.campus?.uni==='rea'?'+03:00':'';
+        list.push({id:e.id,title:e.subject,body:e.room||c.name,at:Date.parse(e.date+'T'+e.start+':00'+zone)});
+      }
+    }
+    for (const t of data.tasks) if (!t.done) {
+      if (t.scheduledDate) list.push({id:t.id,title:t.title,body:'Начало задачи',at:Date.parse(t.scheduledDate+'T'+t.scheduledStart)});
+      if (t.deadline) list.push({id:'due-'+t.id,title:t.title,body:'Срок сдачи',at:deadlineTimestamp(t)});
+    }
+    const distinct=new Map();
+    for (const item of list) {
+      const key=JSON.stringify([item.at,item.title]);
+      const first=distinct.get(key);
+      if (first && first.body!==item.body) first.body+=' / '+item.body;
+      else if (!first) distinct.set(key,item);
+    }
+    return [...distinct.values()].sort((a,b)=>a.at-b.at);
+  }
+  function startPlannerServices() {
+    let previousDay=todayKey(), previousMinute=nowMinutes();
+    function refreshClock() {
+      if (document.hidden || (previousDay===todayKey() && previousMinute===nowMinutes())) return;
+      if (dateKey(currentDate)===previousDay && previousDay!==todayKey()) currentDate=startOfDay(new Date());
+      previousDay=todayKey(); previousMinute=nowMinutes();
+      renderToday(); renderCalendar();
+    }
+    setInterval(refreshClock,30000);
+    document.addEventListener('visibilitychange',refreshClock);
+    campus=window.startCampus({
+      current:()=>campusCalendar()?.campus,
+      apply:applyWeek,
+      warn(warning,full) {
+        const c=campusCalendar()?.campus;
+        if (c) {
+          if (full) { c.partial=warning; c.full=Date.now(); }
+          c.warning=warning || c.partial || '';
+          c.attempt=Date.now();
+          saveData();
+        }
+      },
+      remove:()=>commitCampus(null), alerts:upcomingAlerts, focus:()=>focusEndAt, toast:showToast
+    });
+  }
+  function renderRail(key) {
+    const monday=getWeekStart(currentDate);
+    $('#dayRail').innerHTML=Array.from({length:7},(_,i)=>{
+      const day=addDays(monday,i), k=dateKey(day);
+      const n=getAgendaItemsForDate(k,false).length;
+      return `<button data-date="${k}" aria-pressed="${k===key}" aria-label="${longDate(day)}"><small>${weekdayShort(day)}</small>${day.getDate()}<i style="width:${Math.min(23,n*4)}px"></i></button>`;
+    }).join('');
+    const {workStart,workEnd}=settingsMinutes(), free=$('#freeSlot');
+    free.hidden=true;
+    if (!isWorkingDay(currentDate)||key<todayKey()) return;
+    for (let t=workStart;t+30<=workEnd;t+=15) {
+      if (validateManualSlot({},key,hm(t),30)) continue;
+      free.textContent='Свободно с '+hm(t)+' до '+hm(t+30)+'   ·   + Задача';
+      free.hidden=false;
+      free.onclick=()=>openTaskSheet(null,{scheduledDate:key,scheduledStart:hm(t),duration:30});
+      break;
+    }
+  }
+
   function boot() {
     const startedAt = Date.now();
     let initialized = false;
@@ -1838,6 +1964,7 @@
       renderAll();
       updateFocusUI();
       initialized = true;
+      try { startPlannerServices(); } catch (e) { console.error(e); }
       if (dataLoadError) showToast(dataLoadError);
     } catch (error) {
       const status = $('#startupSplashStatus');

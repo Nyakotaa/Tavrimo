@@ -1,0 +1,20 @@
+{
+  "name": "tavrimo",
+  "private": true,
+  "version": "13.0.0",
+  "scripts": {
+    "build": "node tools/mobile-build.mjs",
+    "test": "node tools/run_regression.mjs && node --test sync-service/campus.test.mjs",
+    "sync": "npm run build && cap sync"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/core": "^8.7.1",
+    "@capacitor/ios": "^8.7.1",
+    "@capacitor/local-notifications": "^8.3.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.1",
+    "esbuild": "^0.28.2"
+  }
+}
