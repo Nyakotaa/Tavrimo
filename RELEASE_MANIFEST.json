@@ -1,9 +1,9 @@
 {
   "name":"Tavrimo",
-  "version":"15.1.0",
-  "release":"15.1.0",
+  "version":"15.1.1",
+  "release":"15.1.1",
   "schemaVersion":17,
   "storageKey":"tavrimo-planner-v17",
-  "features":["Day timeline","Weekly load chart","Drag and tap scheduling","Synced habit streaks","7 and 30 day reports","Signing setup","Android background timetable refresh","Notification categories","Accent and landscape preferences","Week agenda","Calendar search","Android home widgets","Firebase email accounts","Verified owner-only Firestore sync","Offline three-way merge","Opt-in university timetable via Vuzio","SQLite campus cache","Local reminders","Free slots","Local ICS and JSON backup"],
+  "features":["Drag and tap scheduling","Synced habit streaks","7 and 30 day reports","Signing setup","Android background timetable refresh","Notification categories","Accent and landscape preferences","Week agenda","Calendar search","Android home widgets","Firebase email accounts","Verified owner-only Firestore sync","Offline three-way merge","Opt-in university timetable via Vuzio","SQLite campus cache","Local reminders","Free slots","Local ICS and JSON backup"],
   "status":"preview"
 }

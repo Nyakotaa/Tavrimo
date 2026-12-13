@@ -23,6 +23,7 @@ with sync_playwright() as pw:
  def snap(name):
   if os.getenv('SNAPS'):p.screenshot(path='/tmp/'+name+'15.png')
  tab('more')
+ assert p.locator('.more-tools button').count()==2
  snap('more')
  p.click('#moreHabits')
  p.fill('#habitName','Читать 20 минут')
@@ -32,6 +33,8 @@ with sync_playwright() as pw:
  p.click('#closeHabits')
  tab('today')
  assert p.locator('#habitChecks button').get_attribute('aria-pressed')=='true'
+ assert p.locator('#dayCover .skyline').is_visible()
+ assert p.locator('#dailyPulse b').count()==3
  snap('today')
  p.click('#dailyPulse')
  p.click('[data-range="30"]')
@@ -65,18 +68,13 @@ with sync_playwright() as pw:
  p.click('[data-slot="15:00"]')
  assert saved()=='15:00'
  p.click('#showOneDay')
- assert p.locator('#calendarLoadValue .work').count()==1
- assert p.locator('#calendarLoadValue .reserve').count()==1
- assert p.locator('#calendarLoadValue .timeAxis span').evaluate_all('xs=>new Set(xs.map(x=>x.offsetTop)).size')==1
+ assert p.locator('#calendarAgenda [data-edit-task="t"]').is_visible()
  p.click('#showWholeWeek')
  assert p.locator('.week-heading').count()==7
- assert p.locator('.week-heading progress').count()==1
  tab('today')
- assert p.locator('#dailyPulse .work').count()==1
- assert p.locator('#nextClassCard').is_hidden()
  p.click('#tabAdd')
- p.wait_for_timeout(400)
- assert p.locator('#taskScheduleDate').bounding_box()['y']==p.locator('#taskScheduleTime').bounding_box()['y']
+ assert p.locator('#taskTitle').is_visible()
+ assert p.locator('#taskLogicHint').count()==0
  p.click('#cancelTask')
  for w in [320,390,768,1280]:
   p.set_viewport_size(dict(width=w,height=810))

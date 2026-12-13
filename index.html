@@ -10,15 +10,15 @@
   <meta name="apple-mobile-web-app-title" content="Tavrimo" />
   <meta name="mobile-web-app-capable" content="yes" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <script src="config.js?v=15.1.0" defer></script>
+  <script src="config.js?v=15.1.1" defer></script>
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon-v17.png" />
   <link rel="icon" href="assets/icons/favicon-32.png" type="image/png" sizes="32x32" />
-  <link rel="stylesheet" href="style.css?v=15.1.0" />
-  <link rel="stylesheet" href="spotify-dark.css?v=15.1.0" />
-  <link rel="stylesheet" href="calendar-update.css?v=15.1.0" />
+  <link rel="stylesheet" href="style.css?v=15.1.1" />
+  <link rel="stylesheet" href="spotify-dark.css?v=15.1.1" />
+  <link rel="stylesheet" href="calendar-update.css?v=15.1.1" />
   <title>Tavrimo — личное планирование</title>
-  <link rel="stylesheet" href="mobile.css?v=15.1.0">
-  <script defer src="campus.js?v=15.1.0"></script>
+  <link rel="stylesheet" href="mobile.css?v=15.1.1">
+  <script defer src="campus.js?v=15.1.1"></script>
 </head>
 <body class="app-booting" aria-busy="true">
   <div class="startup-splash" id="startupSplash" role="status" aria-live="polite" aria-atomic="true">
@@ -55,7 +55,7 @@
             <path fill="#101819" d="M0 141h122v-5h37v3h47v-6h15v-8h16v9h26v-5h12v-6h9v10h34v-9h17v6h25v12H0Z"/>
           </svg>
           <div>
-
+            <p class="eyebrow" id="todayEyebrow">ПЛАН ДНЯ</p>
             <h1 id="todayTitle">Сегодня</h1>
             <p class="page-subtitle" id="todaySubtitle">События календаря и задачи — в одном дне.</p>
           </div>
@@ -64,27 +64,16 @@
           </button><button type="button" id="goToday" hidden>Сегодня</button></div>
         </div>
 
-        <div id="dayRail" aria-label="Дни недели"></div>
         <button id="dailyPulse" aria-label="Итоги дня и статистика"></button>
+        <div id="dayRail" aria-label="Дни недели"></div>
         <section class="next-class-card hidden" id="nextClassCard" aria-live="polite">
           <div class="next-class-time"><span>БЛИЖАЙШЕЕ СОБЫТИЕ</span><strong id="nextClassTime">—</strong></div>
           <div class="next-class-copy"><strong id="nextClassTitle">—</strong><small id="nextClassMeta">—</small></div>
           <button class="next-class-action" id="nextClassOpenBtn" type="button" aria-label="Открыть событие">›</button>
         </section>
 
-        <section class="section schedule-primary-section">
-          <div class="section-header">
-            <div><h2 id="todayScheduleTitle">Сегодня</h2></div>
-            <span class="count-pill" id="todayClassCount">0</span>
-          </div>
-          <div class="schedule-timeline" id="todayScheduleTimeline"></div>
-        </section>
-
-
-
-
         <section id="dailyHabits">
-          <div class="v15head"><h2>Привычки</h2><button id="manageHabits" aria-label="Настроить привычки">›</button></div>
+          <div class="v15head"><h2>Привычки</h2><button id="manageHabits">Настроить</button></div>
           <div id="habitChecks"></div>
         </section>
         <button id="campusOpen" type="button">
@@ -92,9 +81,28 @@
           <span><strong id="campusName">Расписание вуза</strong><small id="campusHint">Выбрать вуз и группу</small></span><span aria-hidden="true">›</span>
         </button>
         <button type="button" id="freeSlot" hidden></button>
+        <section class="section schedule-primary-section">
+          <div class="section-header">
+            <div><p class="section-kicker">РАСПИСАНИЕ</p><h2 id="todayScheduleTitle">Сегодня</h2></div>
+            <span class="count-pill" id="todayClassCount">0</span>
+          </div>
+          <div class="schedule-timeline" id="todayScheduleTimeline"></div>
+        </section>
+
+        <section class="compact-load-card" aria-label="Загрузка дня">
+          <div class="compact-load-main">
+            <span class="status-line"><span class="status-dot" id="statusDot"></span><span id="dayStatusText">СВОБОДНЫЙ ДЕНЬ</span></span>
+            <strong id="focusValue">0%</strong>
+            <span id="focusLabel">0 мин занято</span>
+            <div class="progress"><span id="focusProgress"></span></div>
+          </div>
+          <div class="compact-load-ring" id="focusRing"><div><b id="focusRingValue">0%</b><span>занято</span></div></div>
+        </section>
+
+
         <section class="section" id="inboxSection">
           <div class="section-header">
-            <div><h2>Без времени</h2></div>
+            <div><p class="section-kicker">ВХОДЯЩИЕ</p><h2>Без времени</h2></div>
             <span class="count-pill" id="inboxCount">0</span>
           </div>
           <div class="stack" id="todayInbox"></div>
@@ -103,13 +111,13 @@
 
       <section class="view" data-view="calendar" id="calendarView">
         <div class="page-intro compact">
-          <div><h1>Неделя</h1><p class="page-subtitle" id="weekRange">—</p></div>
+          <div><p class="eyebrow">КАЛЕНДАРЬ</p><h1>Неделя</h1><p class="page-subtitle" id="weekRange">—</p></div>
           <div class="calendar-actions" id="weekControls"><button class="secondary-button compact-action" id="calendarPrevWeek" type="button" aria-label="Предыдущая неделя">‹</button><button class="secondary-button compact-action" id="calendarToday" type="button">Сегодня</button><button class="secondary-button compact-action" id="calendarNextWeek" type="button" aria-label="Следующая неделя">›</button></div>
         </div>
-        <input id="scheduleQuery" type="search" autocomplete="off" placeholder="Поиск по расписанию" aria-label="Поиск по всем календарям">
+        <input id="scheduleQuery" type="search" autocomplete="off" placeholder="Предмет, преподаватель, аудитория" aria-label="Поиск по всем календарям">
         <div id="scheduleResults" hidden></div>
         <div id="calendarPlanPanel">
-          <div class="agenda-mode"><button id="showOneDay" aria-pressed="true">День</button><button id="showWholeWeek" aria-pressed="false">7 дней</button><button id="showPlanner" aria-pressed="false">Перенос</button></div>
+          <div class="agenda-mode"><button id="showOneDay" aria-pressed="true">День</button><button id="showWholeWeek" aria-pressed="false">Вся неделя</button><button id="showPlanner" aria-pressed="false">Перенос</button></div>
           <div id="movePanel" hidden>
             <div class="move-days" id="moveDays"></div>
             <div id="moveContents"></div>
@@ -120,7 +128,7 @@
           <div class="week-strip" id="weekStrip"></div>
           <section class="day-overview">
             <div><span id="calendarDateLabel">Сегодня</span><small id="calendarLoadLabel">0 мин запланировано</small></div>
-            <span id="calendarLoadValue"></span>
+            <strong id="calendarLoadValue">0%</strong>
           </section>
           <div class="calendar-list" id="calendarAgenda"></div></div>
         </div>
@@ -128,7 +136,7 @@
 
       <section class="view" data-view="profile" id="profileView">
         <div class="page-intro compact">
-          <div><h1>Профиль</h1></div>
+          <div><p class="eyebrow">ЛИЧНОЕ</p><h1>Профиль</h1><p class="page-subtitle">Аккаунт, имя и фото</p></div>
           <button class="secondary-button compact-action" id="profileBackBtn" type="button">Назад</button>
         </div>
         <section id="accountBox" aria-labelledby="accountHeading">
@@ -188,12 +196,12 @@
             <span class="feature-icon green" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.8 8.2-2.4 5.2-5.2 2.4 2.4-5.2 5.2-2.4Z"/></svg></span><span><strong>Состояние плана</strong><small>Дедлайны и загруженность</small></span><span class="chevron">›</span>
           </button>
         </div>
-        <details class="privacyInfo"><summary>Где хранятся данные?</summary><p class="profile-privacy-note">В гостевом режиме имя и фото хранятся на устройстве. После входа данные профиля синхронизируются с облаком. Резервная копия JSON включает профиль.</p></details>
+        <p class="profile-privacy-note">Профиль гостя хранится на устройстве. После входа профиль аккаунта синхронизируется с облаком. Имя и фото входят в копию JSON.</p>
       </section>
 
       <section class="view" data-view="tasks" id="tasksView">
         <div class="page-intro compact">
-          <div><h1>Задачи</h1></div>
+          <div><p class="eyebrow">БИБЛИОТЕКА</p><h1>Задачи</h1><p class="page-subtitle" id="taskSummary">0 открытых</p></div>
         </div>
         <div id="taskCounts"></div>
         <div class="search-row">
@@ -214,23 +222,23 @@
 
       <section class="view" data-view="more" id="moreView">
         <div class="page-intro compact">
-          <div><h1>Ещё</h1></div>
+          <div><p class="eyebrow">TAVRIMO</p><h1>Ещё</h1><p class="page-subtitle">Профиль и настройки</p></div>
         </div>
-        <div class="more-list">
-          <button class="feature-card" id="moreHabits"><span class="feature-icon"><svg aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13"/><path d="m9 16 5 5 10-11"/></svg></span><strong>Привычки</strong><small id="habitSummary"></small><span class="chevron" aria-hidden="true">›</span></button>
-          <button class="feature-card" id="moreStats"><span class="feature-icon"><svg aria-hidden="true" viewBox="0 0 32 32"><path d="M5 27V17m7 10V6m7 21V13m7 14V3"/></svg></span><strong>Статистика</strong><span id="statsSpark" aria-hidden="true"></span></button>
-
+        <div class="more-tools">
+          <button id="moreHabits"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13"/><path d="m9 16 5 5 10-11"/></svg><strong>Привычки</strong><small id="habitSummary"></small></button>
+          <button id="moreStats"><svg viewBox="0 0 32 32"><path d="M5 27V17m7 10V6m7 21V13m7 14V3"/></svg><strong>Статистика</strong><small>7 и 30 дней</small></button>
+        </div><div class="more-list">
           <button class="feature-card" id="moreProfile" type="button">
-            <span class="feature-icon green" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg></span><span><strong>Профиль</strong></span><span class="chevron">›</span>
+            <span class="feature-icon green" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg></span><span><strong>Профиль</strong><small>Имя, фото и статистика</small></span><span class="chevron">›</span>
           </button>
           <button class="feature-card" id="moreFocus" type="button">
-            <span class="feature-icon purple" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/></svg></span><span><strong>Фокус</strong></span><span class="chevron">›</span>
+            <span class="feature-icon purple" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/></svg></span><span><strong>Фокус</strong><small>Таймер</small></span><span class="chevron">›</span>
           </button>
           <button class="feature-card" id="moreSettings" type="button">
-            <span class="feature-icon gray" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></span><span><strong>Настройки</strong></span><span class="chevron">›</span>
+            <span class="feature-icon gray" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></span><span><strong>Настройки</strong><small>Рабочее время и данные</small></span><span class="chevron">›</span>
           </button>
         </div>
-        <div class="app-version">Tavrimo <span id="appVersionLabel">v15.1.0</span></div>
+        <div class="app-version">Tavrimo <span id="appVersionLabel">v15.1.1</span></div>
       </section>
     </main>
 
@@ -255,16 +263,16 @@
   <div class="modal-backdrop" id="taskSheetBackdrop" hidden>
     <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="taskSheetTitle">
       <div class="grabber"></div>
-      <header class="sheet-header"><div><h2 id="taskSheetTitle">Новая задача</h2></div><button class="icon-btn ghost" id="closeTaskSheet" type="button" aria-label="Закрыть">×</button></header>
+      <header class="sheet-header"><div><p class="eyebrow" id="taskSheetKicker">НОВАЯ ЗАДАЧА</p><h2 id="taskSheetTitle">Что нужно сделать?</h2></div><button class="icon-btn ghost" id="closeTaskSheet" type="button" aria-label="Закрыть">×</button></header>
       <form id="taskForm" class="form-grid">
-        <label>Название<input id="taskTitle" required maxlength="120" placeholder="Что сделать?" /></label>
+        <label>Название<input id="taskTitle" required maxlength="120" placeholder="Подготовить презентацию" /></label>
         <div class="two-col"><label>Длительность<select id="taskDuration"><option value="15">15 мин</option><option value="30">30 мин</option><option value="45">45 мин</option><option value="60" selected>1 час</option><option value="90">1 ч 30</option><option value="120">2 часа</option><option value="180">3 часа</option><option value="240">4 часа</option></select></label><label>Приоритет<select id="taskPriority"><option value="3">Высокий</option><option value="2" selected>Средний</option><option value="1">Низкий</option></select></div>
-        <div class="two-col"><label>Срок <input id="taskDeadline" type="date" /></label><label>Время <input id="taskDeadlineTime" type="time" step="900" /></label></div>
+        <div class="two-col"><label>Дедлайн<input id="taskDeadline" type="date" /></label><label>Время <small class="field-note">только с датой</small><input id="taskDeadlineTime" type="time" step="900" /></label></div>
         <label>Категория<select id="taskCategory"><option>Учёба</option><option>Работа</option><option>Личное</option><option>Дом</option><option>Другое</option></select></label>
         <div class="linked-class-note hidden" id="taskLinkedClassContext"><div><span>К СОБЫТИЮ</span><strong id="taskLinkedClassText">—</strong></div><button class="text-btn" id="unlinkTaskClassBtn" type="button">Отвязать</button></div>
-
-        <div class="two-col" id="manualScheduleFields"><label>День задачи <input id="taskScheduleDate" type="date" /></label><label>Время <input id="taskScheduleTime" type="time" step="900" /></label></div><p class="manual-hint" id="manualScheduleHint"></p>
-        <label>Заметка<textarea id="taskNote" rows="2" maxlength="300"></textarea></label>
+        <div class="schedule-note"><strong>Время</strong><small>Можно назначить позже.</small></div>
+        <div class="two-col" id="manualScheduleFields"><label>Дата<input id="taskScheduleDate" type="date" /></label><label>Время<input id="taskScheduleTime" type="time" step="900" /></label></div><p class="manual-hint" id="manualScheduleHint"></p>
+        <label>Заметка<textarea id="taskNote" rows="3" maxlength="300"></textarea></label>
         <div class="task-smart-actions hidden" id="taskSmartActions">
           <button class="secondary-button" type="button" id="clearTaskScheduleBtn">Снять время</button>
         </div>
@@ -276,7 +284,7 @@
   <div class="modal-backdrop" id="dateSheetBackdrop" hidden>
     <section class="sheet compact" role="dialog" aria-modal="true" aria-labelledby="dateSheetTitle">
       <div class="grabber"></div>
-      <header class="sheet-header"><div><h2 id="dateSheetTitle">Выбери день</h2></div><button class="icon-btn ghost" id="closeDateSheet" type="button" aria-label="Закрыть">×</button></header>
+      <header class="sheet-header"><div><p class="eyebrow">ПЕРЕЙТИ К ДАТЕ</p><h2 id="dateSheetTitle">Выбери день</h2></div><button class="icon-btn ghost" id="closeDateSheet" type="button" aria-label="Закрыть">×</button></header>
       <div class="date-stepper"><button class="secondary-button date-step" id="datePrev" type="button" aria-label="Предыдущий день">‹</button><label class="date-input-wrap"><span>Дата</span><input id="datePickerInput" type="date" /></label><button class="secondary-button date-step" id="dateNext" type="button" aria-label="Следующий день">›</button></div>
       <button class="primary-button wide" id="dateTodayBtn" type="button">Сегодня</button>
     </section>
@@ -294,26 +302,26 @@
   <div class="modal-backdrop" id="focusSheetBackdrop" hidden>
     <section class="sheet focus-sheet" role="dialog" aria-modal="true" aria-labelledby="focusTitleSheet">
       <div class="grabber"></div>
-      <header class="sheet-header"><div><h2 id="focusTitleSheet">Фокус</h2></div><button class="icon-btn ghost" id="closeFocusSheet" type="button" aria-label="Закрыть">×</button></header>
+      <header class="sheet-header"><div><p class="eyebrow">ФОКУС</p><h2 id="focusTitleSheet">Таймер</h2></div><button class="icon-btn ghost" id="closeFocusSheet" type="button" aria-label="Закрыть">×</button></header>
       <label class="picker-label">Задача<select id="focusTaskSelect"></select></label>
       <div class="timer-card"><div class="timer-ring" id="timerRing"><div><strong id="timerText">25:00</strong><small id="timerMode">ФОКУС</small></div></div><div class="timer-actions"><button class="secondary-button" id="timerReset" type="button">Сбросить</button><button class="primary-button" id="timerStart" type="button">Старт</button></div></div>
-      <p class="helper-text" id="focusTip">Выбери одну задачу и начни сессию.</p>
+      <p class="helper-text" id="focusTip">Выбери задачу.</p>
     </section>
   </div>
 
   <dialog id="habitDialog" aria-labelledby="habitsTitle">
     <div class="v15head"><h2 id="habitsTitle">Привычки</h2><button id="closeHabits" aria-label="Закрыть">×</button></div>
     <p>Последние 7 дней</p>
-    <form id="habitForm"><input id="habitName" maxlength="60" required autocomplete="off" placeholder="Новая привычка" aria-label="Название привычки"><button id="habitSave">Добавить</button></form>
+    <form id="habitForm"><input id="habitName" maxlength="60" required autocomplete="off" placeholder="Например, читать 20 минут" aria-label="Название привычки"><button id="habitSave">Добавить</button></form>
     <button id="cancelHabitEdit" hidden>Отменить правку</button>
     <div id="habitRows"></div>
   </dialog>
   <div class="modal-backdrop" id="insightsSheetBackdrop" hidden>
     <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="insightsTitleSheet">
-      <div class="grabber"></div><header class="sheet-header"><div><h2 id="insightsTitleSheet">Статистика</h2></div><button class="icon-btn ghost" id="closeInsightsSheet" type="button" aria-label="Закрыть">×</button></header>
+      <div class="grabber"></div><header class="sheet-header"><div><p class="eyebrow">СТАТИСТИКА</p><h2 id="insightsTitleSheet">Итоги</h2></div><button class="icon-btn ghost" id="closeInsightsSheet" type="button" aria-label="Закрыть">×</button></header>
       <div class="agenda-mode" id="statsRange"><button data-range="7">7 дней</button><button data-range="30">30 дней</button></div>
       <p id="statsDates"></p><div id="insightStats"></div>
-      <div class="v15head"><h3>Задачи</h3><span id="statsDelta"></span></div>
+      <div class="v15head"><h3>Выполнено задач</h3><span id="statsDelta"></span></div>
       <div id="barChart"></div><p id="statDetail" aria-live="polite"></p>
       <h3>По категориям</h3><div id="categoryStats"></div>
       <h3>Привычки</h3><div id="habitStats"></div>
@@ -324,7 +332,7 @@
   <div class="modal-backdrop" id="healthSheetBackdrop" hidden>
     <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="healthTitleSheet">
       <div class="grabber"></div>
-      <header class="sheet-header"><div><h2 id="healthTitleSheet">Состояние плана</h2></div><button class="icon-btn ghost" id="closeHealthSheet" type="button" aria-label="Закрыть">×</button></header>
+      <header class="sheet-header"><div><p class="eyebrow">КОНТРОЛЬ</p><h2 id="healthTitleSheet">Состояние плана</h2></div><button class="icon-btn ghost" id="closeHealthSheet" type="button" aria-label="Закрыть">×</button></header>
       <div class="health-grid" id="healthGrid"></div>
       <div class="health-list" id="healthList"></div>
     </section>
@@ -332,13 +340,13 @@
 
   <div class="modal-backdrop" id="settingsSheetBackdrop" hidden>
     <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="settingsTitleSheet">
-      <div class="grabber"></div><header class="sheet-header"><div><h2 id="settingsTitleSheet">Настройки</h2></div><button class="icon-btn ghost" id="closeSettingsSheet" type="button" aria-label="Закрыть">×</button></header>
+      <div class="grabber"></div><header class="sheet-header"><div><p class="eyebrow">НАСТРОЙКИ</p><h2 id="settingsTitleSheet">Настройки</h2></div><button class="icon-btn ghost" id="closeSettingsSheet" type="button" aria-label="Закрыть">×</button></header>
       <form class="settings-form" id="settingsForm">
 
         <section class="settings-group"><h3>Рабочее время</h3><label><span>Начало</span><input type="time" id="workStartInput" step="900" /></label><label><span>Конец</span><input type="time" id="workEndInput" step="900" /></label></section>
         <section class="settings-group"><h3>Перерыв</h3><label><span>Обед с</span><input type="time" id="lunchStartInput" step="900" /></label><label><span>Обед до</span><input type="time" id="lunchEndInput" step="900" /></label></section>
         <section class="settings-group"><h3>Расстановка</h3><label><span>Резерв после задачи</span><select id="bufferInput"><option value="0">Без</option><option value="5">5 мин</option><option value="10">10 мин</option><option value="15">15 мин</option></select></label><label><span>Фокус по умолчанию</span><select id="blockInput"><option value="25">25 мин</option><option value="50">50 мин</option><option value="90">1 ч 30</option><option value="120">2 ч</option></select></label><label><span>Разрешить выходные</span><input type="checkbox" id="weekendsInput" /></label></section>
-        <section class="settings-group"><h3>Внешний вид</h3><button class="ios-action" type="button" id="onboardingHelpBtn"><span>Показать обучение</span><span>›</span></button><label><span>Цвет</span><select id="appearanceInput"><option value="apricot">Абрикос</option><option value="mint">Мята</option><option value="iris">Ирис</option></select></label><label><span>Пейзаж</span><input type="checkbox" id="landscapeInput"></label></section>
+        <section class="settings-group"><h3>Внешний вид</h3><button class="ios-action" type="button" id="onboardingHelpBtn"><span>Показать обучение</span><span>›</span></button><label><span>Цвет</span><select id="appearanceInput"><option value="apricot">Абрикос</option><option value="mint">Мята</option><option value="iris">Ирис</option></select></label><label><span>Пейзаж дня</span><input type="checkbox" id="landscapeInput"></label></section>
 
         <section class="settings-group"><h3>Данные</h3><button class="ios-action" type="button" id="exportBtn"><span>Сохранить копию JSON</span><span>›</span></button><label class="ios-action file-action"><span>Восстановить копию JSON</span><span>›</span><input type="file" id="importInput" accept=".json,application/json" /></label><button class="ios-action danger-text" type="button" id="resetBtn"><span>Стереть все данные</span><span>›</span></button></section>
         <button class="primary-button wide" type="submit">Готово</button>
@@ -362,7 +370,7 @@
       <label>Группа<input type="search" id="groupQuery" autocomplete="off" disabled placeholder="Например, ГГ01/26б" maxlength="100"></label>
       <div id="groupResults"></div>
       <p role="status" id="campusStatus"></p>
-      <p>Данные Vuzio · Время местное для вуза. При поиске сервер передаёт в Vuzio вуз и запрос группы.</p>
+      <p>Время вуза. При поиске Vuzio получает вуз и запрос группы.</p>
         <label class="today-ics-import secondary-button wide file-action" id="todayIcsImportAction">
           <span>Добавить личный календарь (.ics)</span>
           <input type="file" id="todayIcsInput" accept=".ics,text/calendar,application/ics" multiple />
@@ -372,7 +380,7 @@
     </section>
     <section id="alertPanel" hidden>
       <h2>Напоминания</h2>
-
+      <p>Выбери, о чём напомнить.</p>
       <label>Когда напомнить<select id="lead"><option value="5">За 5 минут</option><option value="15" selected>За 15 минут</option><option value="30">За 30 минут</option><option value="60">За час</option></select></label>
       <fieldset id="alertTypes"><legend>На этом устройстве</legend>
         <label><input type="checkbox" value="event"> Занятия и календарь</label>
@@ -385,7 +393,7 @@
       <div id="alertList"></div>
     </section>
   </dialog>
-  <script src="cloud-bundle.js?v=15.1.0" defer></script>
-  <script src="app.js?v=15.1.0" defer></script>
+  <script src="cloud-bundle.js?v=15.1.1" defer></script>
+  <script src="app.js?v=15.1.1" defer></script>
 </body>
 </html>
