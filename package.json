@@ -5,7 +5,8 @@
   "scripts": {
     "build": "node tools/mobile-build.mjs",
     "test": "node tools/run_regression.mjs && node --test sync-service/campus.test.mjs",
-    "sync": "npm run build && cap sync"
+    "sync": "npm run build && cap sync",
+    "android:prepare": "npm run build && node tools/android.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.7.1",
