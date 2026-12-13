@@ -27,11 +27,12 @@ if (Capacitor.isNativePlatform()) {
 
 if (Capacitor.getPlatform()==='android') {
   const widgets=registerPlugin('PlannerWidgets');
+  window.scheduleBackground=id=>widgets.background({id});
   let last='';
-  window.updateWidgets=(rows,force=false)=>{
+  window.updateWidgets=(rows,force=false,group='')=>{
     const items=JSON.stringify(rows);
-    if(!force && last===items) return;
-    last=items;
-    widgets.publish({items}).catch(()=>{last='';});
+    if(!force && last===group+items) return;
+    last=group+items;
+    widgets.publish({items,group}).catch(()=>{last='';});
   };
 }

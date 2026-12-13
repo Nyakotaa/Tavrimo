@@ -12,3 +12,9 @@ www/
 /cloud-bundle.js
 *-debug.log
 .firebase/
+*.jks
+*.keystore
+*.p12
+*.pem
+*.pk8
+.env

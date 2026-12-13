@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '14.0.0';
+  const APP_VERSION = '14.1.0';
   const SCHEMA_VERSION = 17;
   const STORAGE_KEY = 'tavrimo-planner-v17';
   const LEGACY_KEYS = [
@@ -36,7 +36,7 @@
     version: SCHEMA_VERSION,
     settings: {
       workStart: 9, workEnd: 18, lunchStart: 13, lunchEnd: 14,
-      buffer: 10, focusLength: 25, weekends: false, theme: 'dark', displayName: ''
+      buffer: 10, focusLength: 25, weekends: false, accent:'apricot', landscape:true, theme: 'dark', displayName: ''
     },
     tasks: [],
     focus: { totalMinutes: 0, sessions: [] },
@@ -541,7 +541,7 @@
     const list = Array.isArray(rawCalendars) ? rawCalendars.slice(0, 20) : [];
     return list.map((raw, index) => {
       const provider = ['google', 'outlook', 'apple', 'ics', 'other'].includes(raw?.provider) ? raw.provider : 'ics';
-      // All imported sources are local snapshots in 14.0.0.
+      // All imported sources are local snapshots in 14.1.0.
       const sourceType = 'file';
       const feedUrl = '';
       const id = String(raw?.id || `calendar-${index + 1}`).trim().slice(0, 100) || `calendar-${index + 1}`;
@@ -665,6 +665,8 @@
     settings.buffer = ALLOWED_BUFFERS.includes(Number(settings.buffer)) ? Number(settings.buffer) : 10;
     settings.focusLength = ALLOWED_FOCUS.includes(Number(settings.focusLength)) ? Number(settings.focusLength) : 25;
     settings.weekends = Boolean(settings.weekends);
+    settings.accent=['apricot','mint','iris'].includes(settings.accent)?settings.accent:'apricot';
+    settings.landscape=settings.landscape!==false;
     settings.theme = ['system', 'light', 'dark'].includes(settings.theme) ? settings.theme : 'system';
     settings.displayName = String(settings.displayName || '').trim().replace(/[<>\r\n]/g, '').slice(0, 40);
 
@@ -952,6 +954,8 @@
     // Legacy theme preferences remain in stored data for safe backup compatibility,
     // but no longer switch the visual system to light mode.
     document.documentElement.dataset.theme = 'dark';
+    document.documentElement.dataset.accent=data.settings.accent;
+    document.documentElement.dataset.landscape=data.settings.landscape?'on':'off';
   }
 
   function renderAll() {
@@ -1103,7 +1107,7 @@
       const day=dateFromKey(r.date);
       const ms=m=>new Date(day.getFullYear(),day.getMonth(),day.getDate(),0,m).getTime();
       return {title:r.title,room:r.room||'',lesson:!!r.lesson,allDay:!!r.allDay,start:ms(r.start),end:ms(r.end)};
-    }),force);
+    }),force,campusCalendar()?.campus?.id||"");
   }
 
   function renderNext(isToday,key) {
@@ -1345,7 +1349,7 @@
   async function fetchExternalCalendarFeed() {
     throw new Error('Ссылки календарей отключены. Импортируй локальный .ics-файл.');
   }
-  async function addExternalCalendarFeed() { showToast('В 14.0.0 календарь добавляется только из локального .ics-файла.'); return false; }
+  async function addExternalCalendarFeed() { showToast('В 14.1.0 календарь добавляется только из локального .ics-файла.'); return false; }
   async function refreshExternalCalendar() { return false; }
   async function refreshExternalCalendars() { return false; }
   function scheduleExternalCalendarSync() { return false; }
@@ -1354,7 +1358,7 @@
     $('#workStartInput').value = hm(data.settings.workStart * 60); $('#workEndInput').value = hm(data.settings.workEnd * 60);
     $('#lunchStartInput').value = hm(data.settings.lunchStart * 60); $('#lunchEndInput').value = hm(data.settings.lunchEnd * 60);
     $('#bufferInput').value = String(data.settings.buffer); $('#blockInput').value = String(data.settings.focusLength);
-    $('#weekendsInput').checked = data.settings.weekends; $('#appearanceInput').value = 'dark';
+    $('#weekendsInput').checked = data.settings.weekends; $('#appearanceInput').value=data.settings.accent; $('#landscapeInput').checked=data.settings.landscape;
   }
 
 
@@ -1810,7 +1814,7 @@
       event.preventDefault();
       const workStart = toMinutes($('#workStartInput').value); const workEnd = toMinutes($('#workEndInput').value); const lunchStart = toMinutes($('#lunchStartInput').value); const lunchEnd = toMinutes($('#lunchEndInput').value);
       const error = validateSettingsDraft(workStart, workEnd, lunchStart, lunchEnd); if (error) { showToast(error); return; }
-      data.settings = { ...data.settings, workStart: workStart / 60, workEnd: workEnd / 60, lunchStart: lunchStart / 60, lunchEnd: lunchEnd / 60, buffer: Number($('#bufferInput').value), focusLength: Number($('#blockInput').value), weekends: $('#weekendsInput').checked, theme: 'dark' };
+      data.settings = { ...data.settings, workStart: workStart / 60, workEnd: workEnd / 60, lunchStart: lunchStart / 60, lunchEnd: lunchEnd / 60, buffer: Number($('#bufferInput').value), focusLength: Number($('#blockInput').value), weekends: $('#weekendsInput').checked, accent:$('#appearanceInput').value, landscape:$('#landscapeInput').checked, theme: 'dark' };
       repairAndPersist(); if (!focusRunning) resetFocusTimer(); saveData(); closeModal('settingsSheetBackdrop'); renderAll();
       showToast('Настройки сохранены. Проверь слоты, если изменились рабочие часы.');
     });
@@ -2011,22 +2015,16 @@
     for (const c of data.externalCalendars) if (c.enabled) {
       for (const e of c.events) if (!e.allDay && !e.transparent) {
         const zone=c.id==='campus' && c.campus?.uni==='rea'?'+03:00':'';
-        list.push({id:e.id,title:e.subject,body:e.room||c.name,at:Date.parse(e.date+'T'+e.start+':00'+zone)});
+        list.push({kind:"event",id:e.id,title:e.subject,body:e.room||c.name,at:Date.parse(e.date+'T'+e.start+':00'+zone)});
       }
     }
     for (const t of data.tasks) if (!t.done) {
-      if (t.scheduledDate) list.push({id:t.id,title:t.title,body:'Начало задачи',at:Date.parse(t.scheduledDate+'T'+t.scheduledStart)});
-      if (t.deadline) list.push({id:'due-'+t.id,title:t.title,body:'Срок сдачи',at:deadlineTimestamp(t)});
+      if (t.scheduledDate) list.push({kind:'task',id:t.id,title:t.title,body:'Начало задачи',at:Date.parse(t.scheduledDate+'T'+t.scheduledStart)});
+      if (t.deadline) list.push({kind:'due',id:'due-'+t.id,title:t.title,body:'Срок сдачи',at:deadlineTimestamp(t)});
     }
-    const distinct=new Map();
-    for (const item of list) {
-      const key=JSON.stringify([item.at,item.title]);
-      const first=distinct.get(key);
-      if (first && first.body!==item.body) first.body+=' / '+item.body;
-      else if (!first) distinct.set(key,item);
-    }
-    return [...distinct.values()].sort((a,b)=>a.at-b.at);
+    return list.sort((a,b)=>a.at-b.at);
   }
+
   function startPlannerServices() {
     let previousDay=todayKey(), previousMinute=nowMinutes();
     function refreshClock() {

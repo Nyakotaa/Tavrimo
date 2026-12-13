@@ -63,3 +63,10 @@ edit(main+'/AndroidManifest.xml',s=>{
     </receiver>`).join('');
   return s.replace('</application>', receivers+'\n    </application>');
 });
+
+edit('android/app/build.gradle',s=>s.includes('androidx.work:work-runtime:')?s:
+  s.replace('dependencies {','dependencies {\n    implementation "androidx.work:work-runtime:2.10.1"'));
+const endpoint=new URL(process.env.CAMPUS_BASE || 'https://tavrimo-rea-sync.onrender.com/api/campus/');
+if(endpoint.protocol!=='https:' || !endpoint.pathname.endsWith('/')) throw Error('Invalid campus endpoint');
+writeFileSync(pkg+'/ScheduleWorker.java',readFileSync('widgets/java/ScheduleWorker.java','utf8')
+  .replace('"CAMPUS_ENDPOINT"', JSON.stringify(endpoint.href+'week?id=')));

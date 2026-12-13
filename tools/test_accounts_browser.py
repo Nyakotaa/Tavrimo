@@ -97,6 +97,14 @@ def main():
         login(b)
         sync(b)
         assert b.input_value('#profileNameInput')=='Guest'
+        a.click('.tab[data-view="more"]')
+        a.click('#moreSettings')
+        a.select_option('#appearanceInput','mint')
+        a.uncheck('#landscapeInput')
+        a.click('#settingsForm button[type=submit]')
+        wait(b,"document.documentElement.dataset.accent==='mint' && document.documentElement.dataset.landscape==='off'")
+        account(a)
+        print('appearance on two devices')
         name(a,'Daniel')
         wait(b,"document.querySelector('#profileNameInput').value==='Daniel'")
         print('two devices')
@@ -123,6 +131,7 @@ def main():
         a.click('#accountLogout')
         a.wait_for_selector('#accountEmail')
         assert a.input_value('#profileNameInput')=='Guest'
+        assert a.evaluate("document.documentElement.dataset.accent")== 'apricot'
         assert 'Online task' not in a.text_content('#todayInbox')
         a.fill('#accountEmail',email)
         a.click('#accountReset')

@@ -2,7 +2,7 @@ name: Android preview
 on:
   workflow_dispatch:
   push:
-    branches: [feature/tavrimo-14]
+    branches: [feature/tavrimo-14-1]
   pull_request:
     branches: [main]
     paths: ['widgets/**', 'accounts/**', 'tools/android.mjs', 'tools/native.mjs', 'tools/mobile-build.mjs', 'capacitor.config.json', '.github/workflows/android.yml']

@@ -230,5 +230,14 @@ window.startAccounts=async planner=>{
     show('accountConflict',false);queue(session,0);
   };
   addEventListener('online',()=>{if(session)queue(session,0);});
-  document.addEventListener('visibilitychange',()=>{if(session && !document.hidden)queue(session);});
+  function flush(){
+    if(!session || equal(session.base,session.local))return;
+    clearTimeout(timeout);
+    sync(session);
+  }
+  addEventListener('pagehide',flush);
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden) flush();
+    else if(session)queue(session,0);
+  });
 };
