@@ -188,3 +188,20 @@ body:has(dialog[open]){overflow:hidden}
 @media(min-width:650px){#dayCover .skyline{width:440px;left:auto}#todayView #dayCover{padding:24px;min-height:174px}#dayCover #todaySubtitle{max-width:280px}}
 @media(max-width:355px){#todayView #dayCover{padding-inline:12px}#dayCover #todayTitle{font-size:20px}#todayDateChip{padding:7px;font-size:12px}}
 @media(prefers-reduced-motion:no-preference){#dayCover circle{animation:sun-rise .7s ease-out both}@keyframes sun-rise{from{transform:translateY(12px);opacity:0}}}
+
+/* 14.1 */
+html[data-accent=mint]{--accent:#8be3c5;--accent-soft:#1f3b35;--paper:#daeee6}
+html[data-accent=iris]{--accent:#c5b5ff;--accent-soft:#352c4c;--paper:#ebe5fc}
+#dayRail button[aria-pressed=true]{background:var(--accent)}
+#todayView #nextClassCard:not(.hidden){background:var(--paper,#f8e9d8)}
+#freeSlot{color:var(--accent);border-color:var(--accent)}
+html[data-landscape=off] #todayView #dayCover{background:transparent;min-height:0;padding:6px 0 12px}
+html[data-landscape=off] #dayCover :is(.skyline),html[data-landscape=off] #dayCover:after{display:none}
+#alertTypes{border:none;padding:0;margin:16px 0}
+#alertTypes legend{color:var(--muted);font-size:13px;padding:0 0 6px}
+#campusDialog :is(#alertTypes,#backgroundPanel) label{display:flex;align-items:center;gap:12px;min-height:44px;margin:0;font-size:15px;color:var(--text)}
+#campusDialog input[type=checkbox]{appearance:auto;padding:0;width:20px;height:20px;min-height:0;margin:0;accent-color:var(--accent)}
+#alertList p{display:grid;gap:4px;padding:10px 0;margin:0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#alertList strong{color:var(--text);font-size:15px}
+#alertList time{color:var(--accent);font-size:13px}
+#alertPanel{padding-bottom:env(safe-area-inset-bottom)}

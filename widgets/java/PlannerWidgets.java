@@ -30,15 +30,62 @@ public class PlannerWidgets extends Plugin {
         return ids(c,Classes.class).length + ids(c,Day.class).length > 0;
     }
     @PluginMethod
+    public void background(PluginCall call) {
+        String id=call.getString("id","");
+        if(!id.isEmpty() && !id.matches("[a-f0-9]{32}")){call.reject("Invalid group");return;}
+        try {call.resolve(ScheduleWorker.configure(getContext(),id));}
+        catch(RuntimeException e){call.reject("Background work unavailable",e);}
+    }
+    @PluginMethod
     public void publish(PluginCall call) {
+        synchronized(PlannerWidgets.class){ publishLocked(call); }
+    }
+    private void publishLocked(PluginCall call) {
         Context c = getContext();
         if (installed(c)) {
-            cache(c).edit().putString("items",call.getString("items","[]"))
+            cache(c).edit().putString("group",call.getString("group","")).putString("items",call.getString("items","[]"))
                 .putLong("saved",System.currentTimeMillis()).apply();
             draw(c,true,ids(c,Classes.class));
             draw(c,false,ids(c,Day.class));
         } else cache(c).edit().clear().apply();
         call.resolve();
+    }
+    // Refresh lessons only. A newer foreground snapshot always wins.
+    static synchronized void refreshLessons(Context c,String group,JSONArray weeks,long started) throws Exception {
+        SharedPreferences p=cache(c);
+        if(!installed(c) || !group.equals(p.getString("group","")) || p.getLong("saved",0)>=started)return;
+        SimpleDateFormat fmt=new SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.US);
+        fmt.setLenient(false);
+        java.util.Set<String> replaced=new java.util.HashSet<>();
+        java.util.List<JSONObject> rows=new java.util.ArrayList<>();
+        long horizon=started+8L*86400000L;
+        for(int w=0;w<weeks.length();w++){
+            JSONArray days=weeks.getJSONObject(w).getJSONArray("days");
+            for(int d=0;d<days.length();d++){
+                JSONObject day=days.getJSONObject(d);
+                if(!day.optBoolean("known"))continue;
+                String key=day.getString("date");
+                replaced.add(key);
+                JSONArray lessons=day.getJSONArray("lessons");
+                for(int l=0;l<lessons.length();l++){
+                    JSONObject lesson=lessons.getJSONObject(l);
+                    long start=fmt.parse(key+" "+lesson.getString("start")).getTime();
+                    long end=fmt.parse(key+" "+lesson.getString("end")).getTime();
+                    if(end<=started || start>horizon)continue;
+                    rows.add(new JSONObject().put("lesson",true).put("start",start).put("end",end)
+                        .put("title",lesson.getString("subject")).put("room",lesson.optString("room")));
+                }
+            }
+        }
+        JSONArray old=new JSONArray(p.getString("items","[]"));
+        for(int i=0;i<old.length();i++){
+            JSONObject row=old.getJSONObject(i);
+            if(!row.optBoolean("lesson") || !replaced.contains(date(row.getLong("start"),"yyyy-MM-dd"))) rows.add(row);
+        }
+        rows.sort((a,b)->Long.compare(a.optLong("start"),b.optLong("start")));
+        p.edit().putString("items",new JSONArray(rows).toString()).putLong("saved",System.currentTimeMillis()).apply();
+        draw(c,true,ids(c,Classes.class));
+        draw(c,false,ids(c,Day.class));
     }
     public static class Day extends AppWidgetProvider {
         @Override public void onUpdate(Context c,AppWidgetManager manager,int[] ids) {

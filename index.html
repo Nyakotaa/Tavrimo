@@ -10,15 +10,15 @@
   <meta name="apple-mobile-web-app-title" content="Tavrimo" />
   <meta name="mobile-web-app-capable" content="yes" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <script src="config.js?v=14.0.0" defer></script>
+  <script src="config.js?v=14.1.0" defer></script>
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon-v17.png" />
   <link rel="icon" href="assets/icons/favicon-32.png" type="image/png" sizes="32x32" />
-  <link rel="stylesheet" href="style.css?v=14.0.0" />
-  <link rel="stylesheet" href="spotify-dark.css?v=14.0.0" />
-  <link rel="stylesheet" href="calendar-update.css?v=14.0.0" />
+  <link rel="stylesheet" href="style.css?v=14.1.0" />
+  <link rel="stylesheet" href="spotify-dark.css?v=14.1.0" />
+  <link rel="stylesheet" href="calendar-update.css?v=14.1.0" />
   <title>Tavrimo — личное планирование</title>
-  <link rel="stylesheet" href="mobile.css?v=14.0.0">
-  <script defer src="campus.js?v=14.0.0"></script>
+  <link rel="stylesheet" href="mobile.css?v=14.1.0">
+  <script defer src="campus.js?v=14.1.0"></script>
 </head>
 <body class="app-booting" aria-busy="true">
   <div class="startup-splash" id="startupSplash" role="status" aria-live="polite" aria-atomic="true">
@@ -224,7 +224,7 @@
             <span class="feature-icon gray" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></span><span><strong>Настройки</strong><small>Рабочее время и данные</small></span><span class="chevron">›</span>
           </button>
         </div>
-        <div class="app-version">Tavrimo <span id="appVersionLabel">v14.0.0</span></div>
+        <div class="app-version">Tavrimo <span id="appVersionLabel">v14.1.0</span></div>
       </section>
     </main>
 
@@ -314,13 +314,13 @@
 
   <div class="modal-backdrop" id="settingsSheetBackdrop" hidden>
     <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="settingsTitleSheet">
-      <div class="grabber"></div><header class="sheet-header"><div><p class="eyebrow">НАСТРОЙКИ</p><h2 id="settingsTitleSheet">Рабочий день</h2></div><button class="icon-btn ghost" id="closeSettingsSheet" type="button" aria-label="Закрыть">×</button></header>
+      <div class="grabber"></div><header class="sheet-header"><div><p class="eyebrow">НАСТРОЙКИ</p><h2 id="settingsTitleSheet">Настройки</h2></div><button class="icon-btn ghost" id="closeSettingsSheet" type="button" aria-label="Закрыть">×</button></header>
       <form class="settings-form" id="settingsForm">
         
         <section class="settings-group"><h3>Рабочее время</h3><label><span>Начало</span><input type="time" id="workStartInput" step="900" /></label><label><span>Конец</span><input type="time" id="workEndInput" step="900" /></label></section>
         <section class="settings-group"><h3>Перерыв</h3><label><span>Обед с</span><input type="time" id="lunchStartInput" step="900" /></label><label><span>Обед до</span><input type="time" id="lunchEndInput" step="900" /></label></section>
         <section class="settings-group"><h3>Расстановка</h3><label><span>Резерв после задачи</span><select id="bufferInput"><option value="0">Без</option><option value="5">5 мин</option><option value="10">10 мин</option><option value="15">15 мин</option></select></label><label><span>Фокус по умолчанию</span><select id="blockInput"><option value="25">25 мин</option><option value="50">50 мин</option><option value="90">1 ч 30</option><option value="120">2 ч</option></select></label><label><span>Разрешить выходные</span><input type="checkbox" id="weekendsInput" /></label></section>
-        <section class="settings-group"><h3>Внешний вид</h3><button class="ios-action" type="button" id="onboardingHelpBtn"><span>Показать обучение</span><span>›</span></button><label><span>Оформление</span><select id="appearanceInput" disabled aria-describedby="appearanceHelp"><option value="dark" selected>Тёмная тема Tavrimo</option></select><small id="appearanceHelp" class="field-note">Единое оформление Tavrimo Dark</small></label></section>
+        <section class="settings-group"><h3>Внешний вид</h3><button class="ios-action" type="button" id="onboardingHelpBtn"><span>Показать обучение</span><span>›</span></button><label><span>Цвет</span><select id="appearanceInput"><option value="apricot">Абрикос</option><option value="mint">Мята</option><option value="iris">Ирис</option></select></label><label><span>Пейзаж дня</span><input type="checkbox" id="landscapeInput"></label></section>
         
         <section class="settings-group"><h3>Данные</h3><button class="ios-action" type="button" id="exportBtn"><span>Сохранить копию JSON</span><span>›</span></button><label class="ios-action file-action"><span>Восстановить копию JSON</span><span>›</span><input type="file" id="importInput" accept=".json,application/json" /></label><button class="ios-action danger-text" type="button" id="resetBtn"><span>Стереть все данные</span><span>›</span></button></section>
         <button class="primary-button wide" type="submit">Готово</button>
@@ -335,6 +335,7 @@
       <h2>Расписание</h2>
       <div id="connected" hidden>
         <strong id="connectedName"></strong><p id="coverage"></p>
+        <div id="backgroundPanel" hidden><label><input id="backgroundSchedule" type="checkbox"> Проверять в фоне</label><p id="backgroundInfo" role="status"></p></div>
         <button class="secondary-button" id="reloadWeek">Обновить</button>
         <button id="unlink">Отключить</button>
       </div>
@@ -355,12 +356,18 @@
       <h2>Напоминания</h2>
       <p>Для занятий, задач с назначенным временем, сроков сдачи и окончания фокуса.</p>
       <label>Когда напомнить<select id="lead"><option value="5">За 5 минут</option><option value="15" selected>За 15 минут</option><option value="30">За 30 минут</option><option value="60">За час</option></select></label>
+      <fieldset id="alertTypes"><legend>На этом устройстве</legend>
+        <label><input type="checkbox" value="event"> Занятия и календарь</label>
+        <label><input type="checkbox" value="task"> Начало задач</label>
+        <label><input type="checkbox" value="due"> Сроки сдачи</label>
+        <label><input type="checkbox" value="focus"> Завершение фокуса</label>
+      </fieldset>
       <button class="primary-button wide" id="enableAlerts">Включить уведомления</button>
       <p role="status" id="alertStatus"></p>
       <div id="alertList"></div>
     </section>
   </dialog>
-  <script src="cloud-bundle.js?v=14.0.0" defer></script>
-  <script src="app.js?v=14.0.0" defer></script>
+  <script src="cloud-bundle.js?v=14.1.0" defer></script>
+  <script src="app.js?v=14.1.0" defer></script>
 </body>
 </html>

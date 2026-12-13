@@ -66,7 +66,48 @@ window.startCampus = function (planner) {
       } catch { if (mine===queryId) status('Поиск недоступен. Повтори запрос позже.'); }
     },420);
   };
+  const background=window.scheduleBackground;
+  const backgroundKey='tavrimo-background-group';
+  let activeGroup, request=0;
+  // Firebase restores the account asynchronously after the initial guest render.
+  let restoring=!!background;
+  if(background)setTimeout(()=>{restoring=false;configureBackground();},8000);
+  async function configureBackground(refresh=false) {
+    if(!background) return;
+    const c=current();
+    const id=c && c.id===localStorage.getItem(backgroundKey)?c.id:'';
+    el('backgroundPanel').hidden=!c;
+    el('backgroundSchedule').checked=!!id;
+    if(!id && activeGroup===undefined && restoring && !refresh)return;
+    if(id===activeGroup && !refresh)return;
+    const ticket=++request;
+    activeGroup=id;
+    const info=el('backgroundInfo');
+    info.textContent=id?'Проверка двух недель примерно раз в час при наличии сети.':'При включении Android будет загружать две недели расписания при закрытом приложении.';
+    try{
+      const result=await background(id);
+      if(!id || ticket!==request || current()?.id!==id) return;
+      if(result.at) info.textContent='Последняя фоновая загрузка · '+time(result.at);
+      if(syncing || document.hidden)return;
+      for(const week of JSON.parse(result.weeks||'[]')){
+        const group=current();
+        if(group?.id!==id || !week.days?.length || week.stale)continue;
+        const stamp=Date.parse(week.checked)||week.fetched;
+        const days=week.days.filter(d=>d.known && stamp>(Date.parse(group.known[d.date])||0));
+        if(days.length)planner.apply(group,{...week,days,fetched:Math.max(group.at||0,week.fetched)});
+      }
+    }catch{
+      if(ticket===request){ activeGroup=undefined;info.textContent='Не удалось обновить фоновую загрузку. Попробуй ещё раз.'; }
+    }
+  }
+  el('backgroundSchedule').onchange=()=>{
+    if(el('backgroundSchedule').checked && current())localStorage.setItem(backgroundKey,current().id);
+    else localStorage.removeItem(backgroundKey);
+    configureBackground(true);
+  };
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)configureBackground(true);});
   function render() {
+    configureBackground();
     const c=current();
     el('connected').hidden=!c;
     el('campusName').textContent=c?groupName(c):'Расписание вуза';
@@ -131,6 +172,7 @@ window.startCampus = function (planner) {
   el('unlink').onclick=()=>{
     if (!confirm('Удалить расписание этой группы и отключить обновления?')) return;
     generation++; syncing=false;
+    if(current()?.id===localStorage.getItem(backgroundKey))localStorage.removeItem(backgroundKey);
     planner.remove();
     render(); status('Обновления отключены.');
   };
@@ -140,7 +182,7 @@ window.startCampus = function (planner) {
     dialog.showModal();
   }
   el('campusOpen').onclick=async ()=>{
-    open(false); render();
+    open(false); render(); configureBackground(true);
     if (universities.length) return;
     status('Загружаем список вузов…');
     try { universities=(await api('universities')).items; showUniversities(); }
@@ -160,13 +202,35 @@ window.startCampus = function (planner) {
   render(); resume();
 
   const native=window.nativeAlerts;
+  const filters=Array.from(document.querySelectorAll('#alertTypes input'));
+  const typesKey='tavrimo-alert-types';
+  const saved=localStorage.getItem(typesKey);
+  const enabled=kind=>filters.some(f=>f.value===kind && f.checked);
+  for(const f of filters) {
+    f.checked=saved===null || saved.split(',').includes(f.value);
+    f.onchange=()=>{
+      localStorage.setItem(typesKey,filters.filter(x=>x.checked).map(x=>x.value).join(','));
+      showPrefs();check();
+    };
+  }
+  function reminders(){
+    const distinct=new Map();
+    for(const a of planner.alerts()){
+      if(!enabled(a.kind))continue;
+      const key=JSON.stringify([a.at,a.title]);
+      const old=distinct.get(key);
+      if(!old)distinct.set(key,{...a});
+      else if(old.body!==a.body)old.body+=' / '+a.body;
+    }
+    return [...distinct.values()];
+  }
   let alarmTimer;
   function schedule() {
     if (!native) return;
     clearTimeout(alarmTimer);
     alarmTimer=setTimeout(()=>{
-      const jobs=lead?planner.alerts().map(a=>({...a,body:time(a.at)+' · '+a.body,at:a.at-lead*60000})):[];
-      if (lead && planner.focus()) jobs.push({title:'Фокус завершён',body:'Время для перерыва',at:planner.focus()});
+      const jobs=lead?reminders().map(a=>({...a,body:time(a.at)+' · '+a.body,at:a.at-lead*60000})):[];
+      if (lead && enabled("focus") && planner.focus()) jobs.push({title:'Фокус завершён',body:'Время для перерыва',at:planner.focus()});
       native.replace(jobs.sort((a,b)=>a.at-b.at)).catch(()=>planner.toast('Проверь разрешение на уведомления.'));
     },200);
   }
@@ -184,15 +248,19 @@ window.startCampus = function (planner) {
       el('alertStatus').textContent='Телефон сохранит до 60 ближайших напоминаний. В режиме экономии энергии возможны задержки.';
       el('enableAlerts').disabled=false;
     }
-    const upcoming=planner.alerts().filter(a=>a.at>Date.now()).slice(0,6);
+    const minutes=lead || Number(el('lead').value);
+    const upcoming=reminders().filter(a=>a.at-minutes*60000>Date.now()).slice(0,6);
     el('alertList').replaceChildren(...upcoming.map(a=>{
       const p=document.createElement('p');
-      p.textContent=time(a.at)+' · '+a.title;
+      const when=document.createElement('time'),title=document.createElement('strong');
+      when.textContent=(lead?'Напоминание · ':'Предпросмотр · ')+time(a.at-minutes*60000);
+      title.textContent=a.title;
+      p.append(when,title,time(a.at)+' · '+a.body);
       return p;
     }));
   }
   async function notify(title,body,tag) {
-    if (native || !lead || !supported || Notification.permission!=='granted') return;
+    if ((tag==='focus'&&!enabled('focus')) || native || !lead || !supported || Notification.permission!=='granted') return;
     try {
       const registration=await navigator.serviceWorker?.getRegistration();
       const options={body,tag,icon:'./assets/icons/icon-192.png'};
@@ -204,7 +272,7 @@ window.startCampus = function (planner) {
     if (native) return schedule();
     if (!lead) return;
     const now=Date.now();
-    for (const a of planner.alerts()) {
+    for (const a of reminders()) {
       const delta=a.at-now, tag=a.id+'-'+a.at;
       if (delta<=0 || delta>lead*60000 || sent.has(tag)) continue;
       sent.add(tag);
@@ -216,6 +284,7 @@ window.startCampus = function (planner) {
   if (lead) el('lead').value=String(lead);
   el('lead').onchange=()=>{
     if (lead) { lead=Number(el('lead').value); planner.preferenceChanged(lead); check(); }
+    showPrefs();
   };
   el('enableAlerts').onclick=async ()=>{
     if (lead) lead=0;
