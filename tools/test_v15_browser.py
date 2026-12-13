@@ -64,6 +64,20 @@ with sync_playwright() as pw:
  assert saved()=='10:00'
  p.click('[data-slot="15:00"]')
  assert saved()=='15:00'
+ p.click('#showOneDay')
+ assert p.locator('#calendarLoadValue .work').count()==1
+ assert p.locator('#calendarLoadValue .reserve').count()==1
+ assert p.locator('#calendarLoadValue .timeAxis span').evaluate_all('xs=>new Set(xs.map(x=>x.offsetTop)).size')==1
+ p.click('#showWholeWeek')
+ assert p.locator('.week-heading').count()==7
+ assert p.locator('.week-heading progress').count()==1
+ tab('today')
+ assert p.locator('#dailyPulse .work').count()==1
+ assert p.locator('#nextClassCard').is_hidden()
+ p.click('#tabAdd')
+ p.wait_for_timeout(400)
+ assert p.locator('#taskScheduleDate').bounding_box()['y']==p.locator('#taskScheduleTime').bounding_box()['y']
+ p.click('#cancelTask')
  for w in [320,390,768,1280]:
   p.set_viewport_size(dict(width=w,height=810))
   for v in ['today','tasks','more','calendar']:

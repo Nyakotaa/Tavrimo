@@ -8,6 +8,6 @@ for (const file of ['assets','cloud-bundle.js','app.js','campus.js','style.css',
   await cp(file,'www/'+file,{recursive:true});
 }
 const html=await readFile('index.html','utf8');
-await writeFile('www/index.html',html.replace('config.js?v=15.0.0','native.js'));
+await writeFile('www/index.html',html.replace('config.js?v=15.1.0','native.js'));
 await build({entryPoints:['tools/native.mjs'],bundle:true,outfile:'www/native.js',
   define:{CAMPUS_BASE:JSON.stringify(base.href)}});
