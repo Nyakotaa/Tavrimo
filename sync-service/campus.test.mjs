@@ -26,6 +26,9 @@ test('reject a wrong week, missing days and invalid duration',()=>{
   assert.throws(()=>parseWeek(w,0));
 });
 test('SQLite persists across restart, coalesces requests and falls back on 503',async t=>{
+  // Expire the TTL within the fixture week, even when CI runs near Monday in Moscow.
+  let now=Date.parse('2026-12-09T12:00:00+03:00');
+  t.mock.method(Date,'now',()=>now);
   const folder=mkdtempSync(join(tmpdir(),'tavrimo-'));
   const file=join(folder,'test.sqlite');
   let calls=0;
@@ -43,8 +46,7 @@ test('SQLite persists across restart, coalesces requests and falls back on 503',
   assert.equal(calls,1);
   source.close();
   source=campus(file,async()=>new Response('',{status:503}));
-  const now=Date.now();
-  t.mock.method(Date,'now',()=>now+16*60000);
+  now+=16*60000;
   const old=await source.week(id,0);
   assert.ok(old.stale);
   assert.equal(old.days[0].lessons[0].room,'301');

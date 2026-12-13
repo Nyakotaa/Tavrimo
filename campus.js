@@ -111,7 +111,7 @@ window.startCampus = function (planner) {
     const c=current();
     el('connected').hidden=!c;
     el('campusName').textContent=c?groupName(c):'Расписание вуза';
-    el('campusHint').textContent=c ? c.short+' · '+(c.warning || 'обновлено '+time(c.at)) : 'Выбрать вуз и группу';
+    el('campusHint').textContent=c ? c.short+' · '+(c.warning || 'обновлено '+time(c.at)) : '';
     if (c) {
       el('connectedName').textContent=c.short+' · '+groupName(c);
       const keys=Object.keys(c.known).sort();
