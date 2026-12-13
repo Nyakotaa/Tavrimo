@@ -2,7 +2,7 @@ name: Android preview
 on:
   workflow_dispatch:
   push:
-    branches: [feature/tavrimo-14-1]
+    branches: [feature/tavrimo-15]
   pull_request:
     branches: [main]
     paths: ['widgets/**', 'accounts/**', 'tools/android.mjs', 'tools/native.mjs', 'tools/mobile-build.mjs', 'capacitor.config.json', '.github/workflows/android.yml']
@@ -29,18 +29,27 @@ jobs:
       - run: npm run android:prepare
         env:
           ANDROID_VERSION_CODE: ${{ github.run_number }}
-      - name: Build debug APK
+      - name: Build release APK for preview
         working-directory: android
-        run: bash gradlew --no-daemon :app:assembleDebug
+        run: bash gradlew --no-daemon :app:assembleRelease
+      - name: Test release signing with a temporary preview certificate
+        run: |
+          set -eu
+          export SIGN_PASSWORD="$(openssl rand -hex 32)"
+          trap 'rm -f "$RUNNER_TEMP/preview.p12"' EXIT
+          keytool -genkeypair -storetype PKCS12 -alias tavrimo -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=Tavrimo Preview" -storepass:env SIGN_PASSWORD -keystore "$RUNNER_TEMP/preview.p12"
+          export KEYSTORE_B64="$(base64 -w0 "$RUNNER_TEMP/preview.p12")"
+          bash tools/sign-android.sh
       - name: Verify signature, package and offline assets
         run: |
           set -eu
           apk=Tavrimo-preview.apk
-          cp android/app/build/outputs/apk/debug/app-debug.apk "$apk"
+          mv Tavrimo.apk "$apk"
           tools="$ANDROID_HOME/build-tools/36.0.0"
           "$tools/apksigner" verify --verbose --print-certs "$apk"
           "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/metadata"
           grep "package: name='app.tavrimo.planner'" "$RUNNER_TEMP/metadata"
+          grep "versionName='$(cat VERSION)'" "$RUNNER_TEMP/metadata"
           grep 'android.permission.POST_NOTIFICATIONS' "$RUNNER_TEMP/metadata"
           "$tools/aapt" dump xmltree "$apk" AndroidManifest.xml > "$RUNNER_TEMP/manifest"
           grep -F 'PlannerWidgets$Day' "$RUNNER_TEMP/manifest"

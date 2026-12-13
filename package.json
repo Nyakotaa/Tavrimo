@@ -1,8 +1,9 @@
 {
   "name": "tavrimo",
   "private": true,
-  "version": "14.1.0",
+  "version": "15.0.0",
   "scripts": {
+    "signing:setup": "node tools/setup-signing.mjs",
     "build": "node tools/mobile-build.mjs",
     "test": "node tools/run_regression.mjs && node --test sync-service/campus.test.mjs accounts/merge.test.mjs",
     "sync": "npm run build && cap sync",

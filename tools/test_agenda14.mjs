@@ -39,3 +39,19 @@ assert.deepEqual(Array.from(t.upcomingRows(date),r=>r.title),['Экономик�
 assert.equal(t.upcomingRows(date)[0].lesson,true);
 assert.equal(t.upcomingRows('2000-01-01').length,0);
 assert.equal(t.dayLoad(date).classWork,90);
+assert.match(t.placeTask('work',date,'09:15'),/занято/);
+assert.match(t.placeTask('work',date,'13:00'),/перерыв/);
+assert.equal(t.getData().tasks.find(x=>x.id==='work').scheduledStart,'15:00');
+assert.equal(t.placeTask('work',date,'16:00'),'');
+assert.equal(t.getData().tasks.find(x=>x.id==='work').scheduledStart,'16:00');
+const end=new Date(2026,1,1,12);
+const h={id:'h',start:'2026-01-30',name:'Книга',dates:['2026-01-30','2026-01-31','2026-01-31','bad']};
+t.setData({settings:{habits:[h,h]},tasks:[{id:'a',title:'Книга',done:true,completedAt:end.toISOString()}],
+  focus:{sessions:[{date:'2026-01-31',minutes:25}]}});
+assert.equal(t.streak(t.getData().settings.habits[0],end),2);
+const report=t.reportFor(7,end);
+assert.equal(report.done,1);
+assert.equal(report.focus,25);
+assert.equal(report.marks,2);
+assert.equal(report.habits[0][2],3);
+assert.equal(t.reportFor(7,new Date(2026,1,15)).marks,0);

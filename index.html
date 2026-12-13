@@ -10,15 +10,15 @@
   <meta name="apple-mobile-web-app-title" content="Tavrimo" />
   <meta name="mobile-web-app-capable" content="yes" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <script src="config.js?v=14.1.0" defer></script>
+  <script src="config.js?v=15.0.0" defer></script>
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon-v17.png" />
   <link rel="icon" href="assets/icons/favicon-32.png" type="image/png" sizes="32x32" />
-  <link rel="stylesheet" href="style.css?v=14.1.0" />
-  <link rel="stylesheet" href="spotify-dark.css?v=14.1.0" />
-  <link rel="stylesheet" href="calendar-update.css?v=14.1.0" />
+  <link rel="stylesheet" href="style.css?v=15.0.0" />
+  <link rel="stylesheet" href="spotify-dark.css?v=15.0.0" />
+  <link rel="stylesheet" href="calendar-update.css?v=15.0.0" />
   <title>Tavrimo — личное планирование</title>
-  <link rel="stylesheet" href="mobile.css?v=14.1.0">
-  <script defer src="campus.js?v=14.1.0"></script>
+  <link rel="stylesheet" href="mobile.css?v=15.0.0">
+  <script defer src="campus.js?v=15.0.0"></script>
 </head>
 <body class="app-booting" aria-busy="true">
   <div class="startup-splash" id="startupSplash" role="status" aria-live="polite" aria-atomic="true">
@@ -64,6 +64,7 @@
           </button><button type="button" id="goToday" hidden>Сегодня</button></div>
         </div>
 
+        <button id="dailyPulse" aria-label="Итоги дня и статистика"></button>
         <div id="dayRail" aria-label="Дни недели"></div>
         <section class="next-class-card hidden" id="nextClassCard" aria-live="polite">
           <div class="next-class-time"><span>БЛИЖАЙШЕЕ СОБЫТИЕ</span><strong id="nextClassTime">—</strong></div>
@@ -71,6 +72,10 @@
           <button class="next-class-action" id="nextClassOpenBtn" type="button" aria-label="Открыть событие">›</button>
         </section>
 
+        <section id="dailyHabits">
+          <div class="v15head"><h2>Привычки</h2><button id="manageHabits">Настроить</button></div>
+          <div id="habitChecks"></div>
+        </section>
         <button id="campusOpen" type="button">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5zM6 11v6q6 5 12 0v-6M22 9v8"/></svg>
           <span><strong id="campusName">Расписание вуза</strong><small id="campusHint">Выбрать вуз и группу</small></span><span aria-hidden="true">›</span>
@@ -112,7 +117,12 @@
         <input id="scheduleQuery" type="search" autocomplete="off" placeholder="Предмет, преподаватель, аудитория" aria-label="Поиск по всем календарям">
         <div id="scheduleResults" hidden></div>
         <div id="calendarPlanPanel">
-          <div class="agenda-mode"><button id="showOneDay" aria-pressed="true">День</button><button id="showWholeWeek" aria-pressed="false">Вся неделя</button></div>
+          <div class="agenda-mode"><button id="showOneDay" aria-pressed="true">День</button><button id="showWholeWeek" aria-pressed="false">Вся неделя</button><button id="showPlanner" aria-pressed="false">Перенос</button></div>
+          <div id="movePanel" hidden>
+            <div class="move-days" id="moveDays"></div>
+            <div id="moveContents"></div>
+            <p id="moveStatus" role="status"></p>
+          </div>
           <div id="wholeWeek" hidden></div>
           <div id="oneDay">
           <div class="week-strip" id="weekStrip"></div>
@@ -186,13 +196,14 @@
             <span class="feature-icon green" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.8 8.2-2.4 5.2-5.2 2.4 2.4-5.2 5.2-2.4Z"/></svg></span><span><strong>Состояние плана</strong><small>Дедлайны и загруженность</small></span><span class="chevron">›</span>
           </button>
         </div>
-        <p class="profile-privacy-note">Имя и фото остаются в локальных данных Tavrimo и включаются в JSON-резервную копию. Фото не отправляется на сервер.</p>
+        <p class="profile-privacy-note">В гостевом режиме имя и фото хранятся на устройстве. После входа данные профиля синхронизируются с облаком. Резервная копия JSON включает профиль.</p>
       </section>
 
       <section class="view" data-view="tasks" id="tasksView">
         <div class="page-intro compact">
           <div><p class="eyebrow">БИБЛИОТЕКА</p><h1>Задачи</h1><p class="page-subtitle" id="taskSummary">0 открытых</p></div>
         </div>
+        <div id="taskCounts"></div>
         <div class="search-row">
           <label class="search-field"><svg class="ui-icon search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg><input id="taskSearch" aria-label="Поиск задач" placeholder="Найти задачу" autocomplete="off" /></label>
           <button class="filter-button" id="filterButton" type="button">Фильтр <span id="filterCount"></span></button>
@@ -213,7 +224,10 @@
         <div class="page-intro compact">
           <div><p class="eyebrow">TAVRIMO</p><h1>Ещё</h1><p class="page-subtitle">Профиль, фокус и настройки</p></div>
         </div>
-        <div class="more-list">
+        <div class="more-tools">
+          <button id="moreHabits"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13"/><path d="m9 16 5 5 10-11"/></svg><strong>Привычки</strong><small id="habitSummary"></small></button>
+          <button id="moreStats"><svg viewBox="0 0 32 32"><path d="M5 27V17m7 10V6m7 21V13m7 14V3"/></svg><strong>Статистика</strong><small>7 и 30 дней</small></button>
+        </div><div class="more-list">
           <button class="feature-card" id="moreProfile" type="button">
             <span class="feature-icon green" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg></span><span><strong>Профиль</strong><small>Имя, фото и статистика</small></span><span class="chevron">›</span>
           </button>
@@ -224,7 +238,7 @@
             <span class="feature-icon gray" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></span><span><strong>Настройки</strong><small>Рабочее время и данные</small></span><span class="chevron">›</span>
           </button>
         </div>
-        <div class="app-version">Tavrimo <span id="appVersionLabel">v14.1.0</span></div>
+        <div class="app-version">Tavrimo <span id="appVersionLabel">v15.0.0</span></div>
       </section>
     </main>
 
@@ -295,10 +309,22 @@
     </section>
   </div>
 
+  <dialog id="habitDialog" aria-labelledby="habitsTitle">
+    <div class="v15head"><h2 id="habitsTitle">Привычки</h2><button id="closeHabits" aria-label="Закрыть">×</button></div>
+    <p>Ежедневные отметки за последние 7 дней</p>
+    <form id="habitForm"><input id="habitName" maxlength="60" required autocomplete="off" placeholder="Например, читать 20 минут" aria-label="Название привычки"><button id="habitSave">Добавить</button></form>
+    <button id="cancelHabitEdit" hidden>Отменить правку</button>
+    <div id="habitRows"></div>
+  </dialog>
   <div class="modal-backdrop" id="insightsSheetBackdrop" hidden>
     <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="insightsTitleSheet">
-      <div class="grabber"></div><header class="sheet-header"><div><p class="eyebrow">СТАТИСТИКА</p><h2 id="insightsTitleSheet">Твоя неделя</h2></div><button class="icon-btn ghost" id="closeInsightsSheet" type="button" aria-label="Закрыть">×</button></header>
-      <div class="stat-cards" id="insightStats"></div><div class="bar-chart" id="barChart"></div><div class="tip-box"><strong id="insightRecTitle">Баланс</strong><p id="insightRecText">Здесь появится короткая подсказка.</p></div>
+      <div class="grabber"></div><header class="sheet-header"><div><p class="eyebrow">СТАТИСТИКА</p><h2 id="insightsTitleSheet">Итоги</h2></div><button class="icon-btn ghost" id="closeInsightsSheet" type="button" aria-label="Закрыть">×</button></header>
+      <div class="agenda-mode" id="statsRange"><button data-range="7">7 дней</button><button data-range="30">30 дней</button></div>
+      <p id="statsDates"></p><div id="insightStats"></div>
+      <div class="v15head"><h3>Выполнено задач</h3><span id="statsDelta"></span></div>
+      <div id="barChart"></div><p id="statDetail" aria-live="polite"></p>
+      <h3>По категориям</h3><div id="categoryStats"></div>
+      <h3>Привычки</h3><div id="habitStats"></div>
     </section>
   </div>
 
@@ -367,7 +393,7 @@
       <div id="alertList"></div>
     </section>
   </dialog>
-  <script src="cloud-bundle.js?v=14.1.0" defer></script>
-  <script src="app.js?v=14.1.0" defer></script>
+  <script src="cloud-bundle.js?v=15.0.0" defer></script>
+  <script src="app.js?v=15.0.0" defer></script>
 </body>
 </html>

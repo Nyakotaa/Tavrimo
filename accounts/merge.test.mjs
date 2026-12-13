@@ -43,3 +43,16 @@ test('a different campus publication replaces just its known days',()=>{
   b.externalCalendars=[{id:'campus',campus:{id:'g',at:20,known:{[day]:'2026-11-02'}},events:[]}];
   assert.deepEqual(merge(base,a,b).plan.externalCalendars[0].events,[{date:tomorrow}]);
 });
+test('habit rename, check and uncheck merge independently across offline devices',()=>{
+  const base=blank();
+  base.settings.habits=[{id:'one',name:'Книга',start:'2026-01-01',dates:['2026-01-01']}];
+  const a=structuredClone(base),b=structuredClone(base);
+  a.settings.habits[0].dates=['2026-01-02'];
+  b.settings.habits[0].name='Чтение';
+  b.settings.habits[0].dates.push('2026-01-03');
+  const result=merge(base,a,b);
+  assert.deepEqual(result.conflicts,[]);
+  assert.deepEqual(result.plan.settings.habits[0],{id:'one',name:'Чтение',start:'2026-01-01',dates:['2026-01-02','2026-01-03']});
+  b.settings.habits=[];
+  assert.deepEqual(merge(base,a,b).conflicts,['Книга']);
+});

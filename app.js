@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '14.1.0';
+  const APP_VERSION = '15.0.0';
   const SCHEMA_VERSION = 17;
   const STORAGE_KEY = 'tavrimo-planner-v17';
   const LEGACY_KEYS = [
@@ -36,7 +36,7 @@
     version: SCHEMA_VERSION,
     settings: {
       workStart: 9, workEnd: 18, lunchStart: 13, lunchEnd: 14,
-      buffer: 10, focusLength: 25, weekends: false, accent:'apricot', landscape:true, theme: 'dark', displayName: ''
+      buffer: 10, focusLength: 25, habits:[], weekends: false, accent:'apricot', landscape:true, theme: 'dark', displayName: ''
     },
     tasks: [],
     focus: { totalMinutes: 0, sessions: [] },
@@ -541,7 +541,7 @@
     const list = Array.isArray(rawCalendars) ? rawCalendars.slice(0, 20) : [];
     return list.map((raw, index) => {
       const provider = ['google', 'outlook', 'apple', 'ics', 'other'].includes(raw?.provider) ? raw.provider : 'ics';
-      // All imported sources are local snapshots in 14.1.0.
+      // All imported sources are local snapshots in 15.0.0.
       const sourceType = 'file';
       const feedUrl = '';
       const id = String(raw?.id || `calendar-${index + 1}`).trim().slice(0, 100) || `calendar-${index + 1}`;
@@ -664,6 +664,7 @@
     if (!(settings.lunchEnd > settings.lunchStart) || settings.lunchStart < settings.workStart || settings.lunchEnd > settings.workEnd) { settings.lunchStart = 13; settings.lunchEnd = 14; }
     settings.buffer = ALLOWED_BUFFERS.includes(Number(settings.buffer)) ? Number(settings.buffer) : 10;
     settings.focusLength = ALLOWED_FOCUS.includes(Number(settings.focusLength)) ? Number(settings.focusLength) : 25;
+    settings.habits=normalizeHabits(rawSettings.habits);
     settings.weekends = Boolean(settings.weekends);
     settings.accent=['apricot','mint','iris'].includes(settings.accent)?settings.accent:'apricot';
     settings.landscape=settings.landscape!==false;
@@ -1155,11 +1156,124 @@
        <span>${escapeHtml(e.subject)}<small>${escapeHtml([e.room,e.teacher,e.calendarName].filter(Boolean).join(' · '))}</small></span>
        </button>`).join('')+(hits.length>searchLimit?'<button type="button" class="secondary-button wide" data-more>Показать ещё</button>':'');
   }
+  let moving=false,moveId='',drag=null;
+  function renderMove(monday){
+    $('#movePanel').hidden=!moving;
+    $('#showPlanner').setAttribute('aria-pressed',String(moving));
+    $('#moveStatus').textContent='';
+    if(!moving)return;
+    const day=dateKey(currentDate);
+    $('#moveDays').innerHTML=Array.from({length:7},(_,i)=>{
+      const d=addDays(monday,i);
+      return `<button data-move-date="${dateKey(d)}" aria-pressed="${day===dateKey(d)}"><small>${weekdayShort(d)}</small>${d.getDate()}</button>`;
+    }).join('');
+    const open=data.tasks.filter(t=>!t.done);
+    const task=open.find(t=>t.id===moveId)||open.find(t=>t.scheduledDate===day)||open[0];
+    const box=$('#moveContents');
+    if(!task){box.innerHTML=emptyState('Нет открытых задач','Добавь задачу через «+», чтобы выбрать для неё время.');return;}
+    moveId=task.id;
+    const chunks=[];
+    const {workStart,workEnd}=settingsMinutes();
+    for(let i=workStart;i<workEnd;i+=15){
+      const time=hm(i);
+      const error=validateManualSlot(task,day,time,task.duration);
+      const here=task.scheduledDate===day && task.scheduledStart===time;
+      chunks.push(`<button data-slot="${time}" aria-pressed="${here}" aria-disabled="${!!error}" title="${escapeHtml(error||time)}">${time}</button>`);
+    }
+    const campus=campusCalendar()?.campus;
+    box.innerHTML=`<label for="movePick">Выбери задачу</label><select id="movePick">${open.map(t=>`<option value="${escapeHtml(t.id)}" ${t===task?'selected':''}>${escapeHtml(t.title)} · ${formatDuration(t.duration)}</option>`).join('')}</select>
+      <div class="moveAnchor"><div id="dragCard"><span aria-hidden="true">⠿</span><div><strong>${escapeHtml(task.title)}</strong><small>${task.scheduledDate?shortDate(dateFromKey(task.scheduledDate))+' · '+task.scheduledStart:'Без времени'} · ${formatDuration(task.duration)}</small></div></div></div>
+      <p>Перетащи карточку на время начала или нажми на время.</p>
+      ${campus&&!campus.known[day]?'<p>Расписание вуза на этот день ещё неизвестно.</p>':''}
+      <div id="moveGrid">${chunks.join('')}</div>`;
+    box.querySelector('select').onchange=e=>{moveId=e.target.value;renderMove(monday);};
+  }
+  function placeTask(id,day,time){
+    const task=byId(id);
+    if(!task || task.done)return 'Задача больше недоступна.';
+    const reason=validateManualSlot(task,day,time,task.duration);
+    if(reason)return reason;
+    const before={...task};
+    Object.assign(task,{scheduledDate:day,scheduledStart:time,locked:true});
+    if(!saveData()){Object.assign(task,before);return 'Перенос не сохранён.';}
+    return '';
+  }
+  function finishMove(time){
+    const reason=placeTask(moveId,dateKey(currentDate),time);
+    if(!reason)renderAll();
+    const text=reason||'Запланировано на '+shortDate(currentDate)+' в '+time;
+    $('#moveStatus').textContent=text;
+    showToast(text);
+  }
+  function cancelDrag(){
+    if(!drag)return;
+    drag.slot?.classList.remove('over');
+    cancelAnimationFrame(drag.frame);
+    drag.ghost?.remove();
+    drag=null;
+  }
+  function bindMove(){
+    $('#showPlanner').onclick=()=>{moving=true;weekList=false;renderCalendar();};
+    $('#moveDays').onclick=e=>{
+      const day=e.target.closest('[data-move-date]')?.dataset.moveDate;
+      if(day)updateDateFromInput(day);
+    };
+    const box=$('#moveContents');
+    box.onclick=e=>{
+      const slot=e.target.closest('[data-slot]');
+      if(slot)finishMove(slot.dataset.slot);
+    };
+    box.onpointerdown=e=>{
+      const card=e.target.closest('#dragCard');
+      if(!card || !e.isPrimary || e.button!==0)return;
+      e.preventDefault();
+      box.setPointerCapture(e.pointerId);
+      const ghost=document.createElement('span');
+      ghost.className='dragGhost';
+      ghost.textContent=byId(moveId).title;
+      document.body.append(ghost);
+      drag={id:e.pointerId,task:moveId,date:dateKey(currentDate),ghost};
+      box.onpointermove(e);
+      const scroll=()=>{
+        if(!drag)return;
+        const dy=drag.y>innerHeight-115?9:drag.y<86?-9:0;
+        if(dy){
+          window.scrollBy(0,dy);
+          highlightSlot();
+        }
+        drag.frame=requestAnimationFrame(scroll);
+      };
+      drag.frame=requestAnimationFrame(scroll);
+    };
+    box.onpointermove=e=>{
+      if(!drag||drag.id!==e.pointerId)return;
+      drag.ghost.style.transform='translate('+e.clientX+'px,'+e.clientY+'px) translate(-50%,-125%)';
+      drag.x=e.clientX;drag.y=e.clientY;
+      highlightSlot();
+    };
+    function highlightSlot(){
+      drag.slot?.classList.remove('over');
+      drag.slot=document.elementFromPoint(drag.x,drag.y)?.closest('[data-slot]');
+      drag.slot?.classList.add('over');
+    };
+    box.onpointerup=e=>{
+      if(!drag||drag.id!==e.pointerId)return;
+      box.onpointermove(e);
+      const time=drag.slot?.dataset.slot;
+      const valid=drag.date===dateKey(currentDate)&&drag.task===moveId;
+      cancelDrag();
+      if(time&&valid)finishMove(time);
+    };
+    box.onlostpointercapture=box.onpointercancel=cancelDrag;
+    window.addEventListener('blur',cancelDrag);
+  }
+
   let weekList=false;
   function renderOverview(monday) {
+    renderMove(monday);
     $('#wholeWeek').hidden=!weekList;
-    $('#oneDay').hidden=weekList;
-    $('#showOneDay').setAttribute('aria-pressed',String(!weekList));
+    $('#oneDay').hidden=weekList||moving;
+    $('#showOneDay').setAttribute('aria-pressed',String(!weekList&&!moving));
     $('#showWholeWeek').setAttribute('aria-pressed',String(weekList));
     if(!weekList){$('#wholeWeek').replaceChildren();return;}
     const c=campusCalendar()?.campus;
@@ -1176,18 +1290,21 @@
   }
 
   function bindAgenda() {
+    bindMove();bindHabits();
+    $('#moreStats').onclick=$('#dailyPulse').onclick=renderInsights;
+    $('#statsRange').onclick=e=>{if(e.target.dataset.range)drawReport(Number(e.target.dataset.range));};
     $('#scheduleQuery').oninput=()=>{searchLimit=30;showMatches();};
     $('#scheduleResults').onclick=e=>{
       if(e.target.closest('[data-more]')){searchLimit+=30;showMatches();return;}
       const hit=e.target.closest('[data-match]');
       if(!hit) return;
       $('#scheduleQuery').value='';
-      weekList=false;
+      moving=false;weekList=false;
       updateDateFromInput(hit.dataset.date);
       openUniversityEvent(hit.dataset.match);
     };
-    $('#showWholeWeek').onclick=()=>{weekList=true;renderCalendar();};
-    $('#showOneDay').onclick=()=>{weekList=false;renderCalendar();};
+    $('#showWholeWeek').onclick=()=>{moving=false;weekList=true;renderCalendar();};
+    $('#showOneDay').onclick=()=>{moving=false;weekList=false;renderCalendar();};
     $('#wholeWeek').onclick=e=>{
       const date=e.target.closest('[data-show-date]');
       if(date){weekList=false;updateDateFromInput(date.dataset.showDate);window.scrollTo(0,0);}
@@ -1213,6 +1330,7 @@
     const capacity = workingCapacityMinutes(); const pctRaw = capacity ? Math.round((load.occupied / capacity) * 100) : 0; const pct = Math.min(100, Math.max(0, pctRaw));
     const isToday = key === todayKey(); const working = isWorkingDay(currentDate);
     const classes = allCalendarEventsForDate(currentDate); const tasks = getScheduled(currentDate, true);
+    renderPulse(key,load);
     renderRail(key);
     $('#todayEyebrow').textContent = isToday?getGreeting(new Date().getHours(),data.settings.displayName):'Выбранный день';
     $('#todayTitle').textContent = new Intl.DateTimeFormat('ru-RU',{weekday:'long'}).format(currentDate);
@@ -1297,6 +1415,9 @@
       return matchesFilter && (!search || haystack.includes(search));
     }).sort((a, b) => { if (a.done !== b.done) return a.done ? 1 : -1; return taskUrgencyScore(a) - taskUrgencyScore(b) || b.priority - a.priority; });
     const open = data.tasks.filter((task) => !task.done).length;
+    const inbox=getOpenInbox().length;
+    $('#taskCounts').innerHTML=[['inbox','Без времени',inbox],['planned','В плане',open-inbox],['done','Готово',data.tasks.length-open]].map(([key,title,n])=>
+      `<button data-quick="${key}" aria-pressed="${activeFilter===key}"><b>${n}</b>${title}</button>`).join('');
     $('#taskSummary').textContent = `${open} ${formatCount(open, 'открытая задача', 'открытые задачи', 'открытых задач')}`;
     $('#filterCount').textContent = activeFilter === 'all' ? '' : `· ${filterLabel(activeFilter)}`;
     $$('#filterPopover button').forEach((button) => button.classList.toggle('active', button.dataset.filter === activeFilter));
@@ -1305,9 +1426,10 @@
   function filterLabel(filter) { return ({ open: 'открытые', planned: 'в плане', due: 'с дедлайном', inbox: 'без времени', overdue: 'просроченные', done: 'готово' }[filter] || 'все'); }
   function renderTaskRow(task) {
     const priority = priorityLabel(task.priority); const deadline = deadlineLabel(task); const schedule = scheduleLabel(task);
-    const status = task.done ? 'Готово' : taskIsOverdue(task) ? 'Нужен перенос' : (!task.scheduledDate ? 'Без времени' : 'Вручную');
+    const status = task.done ? 'Готово' : taskIsOverdue(task) ? 'Нужен перенос' : schedule;
     const linkedClass = task.linkedUniversityEventId && anyCalendarEventById(task.linkedUniversityEventId) ? 'К событию календаря' : '';
-    return `<div class="task-row ${task.done ? 'done' : ''}"><button class="task-check ${task.done ? 'done' : ''}" data-toggle-task="${escapeHtml(task.id)}" type="button" aria-label="${task.done ? 'Вернуть в работу' : 'Выполнить'}">${task.done ? '✓' : ''}</button><button class="task-main" data-edit-task="${escapeHtml(task.id)}" type="button"><strong class="task-title">${escapeHtml(task.title)}</strong><span class="task-badges"><span class="badge ${priorityClass(task.priority)}">${escapeHtml(priority)}</span><span class="badge">${escapeHtml(formatDuration(task.duration))}</span><span class="badge">${escapeHtml(deadline)}</span><span class="badge">${escapeHtml(status)}</span>${linkedClass ? `<span class="badge">${escapeHtml(linkedClass)}</span>` : ''}</span></button></div>`;
+    const move=task.done?'':`<button class="toPlanner" data-plan-task="${escapeHtml(task.id)}" aria-label="Выбрать время для задачи ${escapeHtml(task.title)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>`;
+    return `<div class="task-row ${task.done ? 'done' : ''}"><button class="task-check ${task.done ? 'done' : ''}" data-toggle-task="${escapeHtml(task.id)}" type="button" aria-label="${task.done ? 'Вернуть в работу' : 'Выполнить'}">${task.done ? '✓' : ''}</button><button class="task-main" data-edit-task="${escapeHtml(task.id)}" type="button"><strong class="task-title">${escapeHtml(task.title)}</strong><span class="task-badges"><span class="badge ${priorityClass(task.priority)}">${escapeHtml(priority)}</span><span class="badge">${escapeHtml(formatDuration(task.duration))}</span>${task.deadline && !task.done ? `<span class="badge">${escapeHtml(deadline)}</span>` : ''}<span class="badge">${escapeHtml(status)}</span>${linkedClass ? `<span class="badge">${escapeHtml(linkedClass)}</span>` : ''}</span></button>${move}</div>`;
   }
 
   function calendarFileFingerprint(fileName, calendarName) {
@@ -1349,7 +1471,7 @@
   async function fetchExternalCalendarFeed() {
     throw new Error('Ссылки календарей отключены. Импортируй локальный .ics-файл.');
   }
-  async function addExternalCalendarFeed() { showToast('В 14.1.0 календарь добавляется только из локального .ics-файла.'); return false; }
+  async function addExternalCalendarFeed() { showToast('В 15.0.0 календарь добавляется только из локального .ics-файла.'); return false; }
   async function refreshExternalCalendar() { return false; }
   async function refreshExternalCalendars() { return false; }
   function scheduleExternalCalendarSync() { return false; }
@@ -1577,22 +1699,148 @@
     openModal('healthSheetBackdrop');
   }
 
-  function renderInsights() {
-    const monday = getWeekStart(currentDate); const days = Array.from({ length: 7 }, (_, index) => dateKey(addDays(monday, index)));
-    const weekStart = monday.getTime(); const weekEnd = addDays(monday, 7).getTime();
-    const completed = data.tasks.filter((task) => task.done && task.completedAt && new Date(task.completedAt).getTime() >= weekStart && new Date(task.completedAt).getTime() < weekEnd).length;
-    const planned = data.tasks.filter((task) => !task.done && task.scheduledDate && days.includes(task.scheduledDate)).reduce((sum, task) => sum + task.duration, 0);
-    const focusMinutes = data.focus.sessions.filter((session) => {
-      const date = dateFromKey(session.date).getTime(); return date >= weekStart && date < weekEnd;
-    }).reduce((sum, session) => sum + session.minutes, 0);
-    const values = days.map((key) => data.tasks.filter((task) => task.scheduledDate === key && !task.done).reduce((sum, task) => sum + task.duration + Number(data.settings.buffer || 0), 0));
-    $('#insightStats').innerHTML = `<div class="stat-card"><strong>${completed}</strong><small>готово за неделю</small></div><div class="stat-card"><strong>${formatDuration(planned)}</strong><small>в плане за неделю</small></div><div class="stat-card"><strong>${focusMinutes}м</strong><small>фокус за неделю</small></div>`;
-    const max = Math.max(60, ...values);
-    $('#barChart').innerHTML = values.map((value, index) => `<div class="chart-bar"><div class="chart-fill" style="height:${Math.max(value ? 8 : 2, Math.round(value / max * 100))}%"></div><span class="chart-label">${escapeHtml(weekdayShort(dateFromKey(days[index])).slice(0, 2))}</span></div>`).join('');
-    const avg = Math.round(values.reduce((sum, value) => sum + value, 0) / 7);
-    $('#insightRecTitle').textContent = !data.tasks.length ? 'Пустой старт' : avg > workingCapacityMinutes() * 0.75 ? 'Плотная неделя' : 'Есть запас';
-    $('#insightRecText').textContent = !data.tasks.length ? 'Добавь несколько задач, и здесь появится ритм недели.' : avg > workingCapacityMinutes() * 0.75 ? 'Буфер уже учтён в нагрузке — переносы лучше оставлять на свободное время.' : `В среднем занято около ${formatDuration(avg)} в день.`;
-    openModal('insightsSheetBackdrop');
+  function normalizeHabits(input){
+    const unique=new Set(), habits=[];
+    for(const h of Array.isArray(input)?input:[]){
+      const name=String(h?.name||'').trim().slice(0,60);
+      if(!name || typeof h.id!=='string' || !h.id || unique.has(h.id))continue;
+      unique.add(h.id);
+      const dates=[...new Set((Array.isArray(h.dates)?h.dates:[]).filter(d=>typeof d==='string' && isValidDateKey(d)))].sort();
+      habits.push({id:h.id,name,start:isValidDateKey(h.start)?h.start:dates[0]||todayKey(),dates});
+    }
+    return habits;
+  }
+  const lastDays=(n,end=new Date())=>Array.from({length:n},(_,i)=>dateKey(addDays(end,i+1-n)));
+  function streak(h,end=new Date()){
+    const marks=new Set(h.dates);
+    let count=0,day=marks.has(dateKey(end))?end:addDays(end,-1);
+    while(marks.has(dateKey(day))){count++;day=addDays(day,-1);}
+    return count;
+  }
+  function markButton(h,key,compact){
+    const done=h.dates.includes(key);
+    return `<button data-habit="${escapeHtml(h.id)}" data-mark="${key}" aria-pressed="${done}" aria-label="${escapeHtml(h.name)} · ${key}" ${key<h.start||key>todayKey()?'disabled':''}>
+      ${compact?'<small>'+weekdayShort(dateFromKey(key))+'</small>':''}<i>${done?'✓':compact?dateFromKey(key).getDate():''}</i>${compact?'':'<span>'+escapeHtml(h.name)+'</span>'}</button>`;
+  }
+  function renderPulse(key,load){
+    const habits=data.settings.habits||[];
+    const active=habits.filter(h=>h.start<=key);
+    const tasks=getScheduled(key,true);
+    const focused=data.focus.sessions.filter(s=>s.date===key).reduce((n,s)=>n+s.minutes,0);
+    $('#dailyPulse').innerHTML=[[tasks.filter(t=>t.done).length+' / '+tasks.length,'По плану'],[formatDuration(load.occupied),'Занято'],[formatDuration(focused),'Фокус']].map(([value,label])=>`<span><b>${value}</b>${label}</span>`).join('');
+    $('#habitSummary').textContent=habits.length?habits.filter(h=>h.dates.includes(todayKey())).length+' из '+habits.length+' сегодня':'Добавить первую';
+    $('#dailyHabits').hidden=!active.length || key>todayKey();
+    $('#habitChecks').innerHTML=active.map(h=>markButton(h,key,false)).join('');
+  }
+  function renderHabits(){
+    const days=lastDays(7);
+    $('#habitRows').innerHTML=data.settings.habits.map(h=>{
+      const n=streak(h);
+      return `<article><div class="v15head"><strong>${escapeHtml(h.name)}</strong><button data-rename="${escapeHtml(h.id)}">Изменить</button></div>
+        <div class="habitWeek">${days.map(d=>markButton(h,d,true)).join('')}</div>
+        <div class="v15head"><small>Серия · ${n} ${formatCount(n,'день','дня','дней')}</small><button data-remove="${escapeHtml(h.id)}">Удалить</button></div></article>`;
+    }).join('') || '<p>Добавь привычку и отмечай её на главном экране.</p>';
+  }
+  let editHabit='';
+  function editName(h){
+    editHabit=h?.id||'';
+    $('#habitName').value=h?.name||'';
+    $('#habitSave').textContent=h?'Сохранить':'Добавить';
+    $('#cancelHabitEdit').hidden=!h;
+    if(h)$('#habitName').focus();
+  }
+  function updateHabits(change){
+    const before=data.settings.habits;
+    const next=clone(before);
+    change(next);
+    data.settings.habits=next;
+    if(!saveData()){data.settings.habits=before;return false;}
+    renderToday();renderHabits();return true;
+  }
+  function bindHabits(){
+    $('#moreHabits').onclick=$('#manageHabits').onclick=()=>{
+      editName();renderHabits();$('#habitDialog').showModal();
+    };
+    $('#closeHabits').onclick=()=>$('#habitDialog').close();
+    $('#cancelHabitEdit').onclick=()=>editName();
+    $('#habitForm').onsubmit=e=>{
+      e.preventDefault();
+      const name=$('#habitName').value.trim();
+      if(!name)return;
+      if(updateHabits(list=>{
+        if(editHabit)list.find(h=>h.id===editHabit).name=name;
+        else list.push({id:uid(),name,start:todayKey(),dates:[]});
+      }))editName();
+    };
+    $('#habitRows').onclick=$('#habitChecks').onclick=e=>{
+      const b=e.target.closest('button');
+      if(!b)return;
+      const {habit,mark,rename,remove}=b.dataset;
+      const h=data.settings.habits.find(h=>h.id===(habit||rename||remove));
+      if(!h)return;
+      if(rename)return editName(h);
+      if(remove){
+        if(confirm('Удалить «'+h.name+'» и все отметки?') && updateHabits(list=>list.splice(list.findIndex(x=>x.id===remove),1)) && editHabit===remove)editName();
+      }else if(mark>=h.start && mark<=todayKey()){
+        updateHabits(list=>{
+          const item=list.find(x=>x.id===habit);
+          item.dates=item.dates.includes(mark)?item.dates.filter(d=>d!==mark):[...item.dates,mark].sort();
+        });
+      }
+    };
+  }
+
+  function reportFor(count,end=new Date()){
+    const days=lastDays(count,end);
+    const byDay=new Map(days.map(d=>[d,{done:0,focus:0,marks:0}]));
+    const categories=new Map();
+    let done=0,focus=0,marks=0;
+    for(const task of data.tasks){
+      if(!task.done || !task.completedAt)continue;
+      const bucket=byDay.get(dateKey(task.completedAt));
+      if(!bucket)continue;
+      bucket.done++;done++;
+      categories.set(task.category,(categories.get(task.category)||0)+1);
+    }
+    for(const session of data.focus.sessions){
+      const bucket=byDay.get(session.date);
+      if(bucket){bucket.focus+=session.minutes;focus+=session.minutes;}
+    }
+    const habits=(data.settings.habits||[]).map(h=>{
+      const eligible=days.filter(day=>day>=h.start);
+      const checked=eligible.filter(d=>h.dates.includes(d));
+      for(const day of checked)byDay.get(day).marks++;
+      marks+=checked.length;
+      return [h.name,checked.length,eligible.length];
+    });
+    return {days,byDay,categories,done,focus,habits,marks};
+  }
+  function drawReport(count){
+    const r=reportFor(count),previous=reportFor(count,addDays(new Date(),-count));
+    const delta=r.done-previous.done;
+    $$('#statsRange button').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.range)===count)));
+    $('#statsDates').textContent=shortDate(dateFromKey(r.days[0]))+' — '+shortDate(new Date());
+    $('#statsDelta').textContent=(delta>0?'+':'')+delta+' к прошлым '+count+' дням';
+    $('#insightStats').innerHTML=[[r.done,'Задачи'],[formatDuration(r.focus),'Фокус'],[r.marks,'Отметки']].map(([n,label])=>`<div><b>${n}</b>${label}</div>`).join('');
+    const max=Math.max(1,...Array.from(r.byDay.values(),v=>v.done));
+    $('#barChart').innerHTML=r.days.map(day=>{
+      const n=r.byDay.get(day).done;
+      return `<button data-report-day="${day}" aria-label="${day} · ${n}"><i style="height:${Math.max(3,Math.round(n*100/max))}%"></i>${count===7?'<small>'+weekdayShort(dateFromKey(day))+'</small>':''}</button>`;
+    }).join('');
+    function showDay(key){
+      const d=r.byDay.get(key);
+      if(!d)return;
+      $$('#barChart button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.reportDay===key)));
+      $('#statDetail').textContent=shortDate(dateFromKey(key))+' · задач '+d.done+' · фокус '+formatDuration(d.focus)+' · отметок '+d.marks;
+    }
+    $('#barChart').onclick=e=>showDay(e.target.closest('button')?.dataset.reportDay);
+    showDay(r.days.at(-1));
+    const line=(name,value,total,ratio)=>`<div class="metric15"><span>${escapeHtml(name)}</span><b>${value}${ratio?' / '+total:''}</b><progress value="${value}" max="${total||1}"></progress></div>`;
+    $('#categoryStats').innerHTML=[...r.categories].sort((a,b)=>b[1]-a[1]).map(([k,n])=>line(k,n,r.done,false)).join('')||'<p>За этот период нет выполненных задач.</p>';
+    $('#habitStats').innerHTML=r.habits.map(([k,n,total])=>line(k,n,total,true)).join('')||'<p>Здесь появятся отметки привычек.</p>';
+  }
+  function renderInsights(){
+    drawReport(7);openModal('insightsSheetBackdrop');
   }
 
   function downloadBackup(json, fileName) {
@@ -1739,6 +1987,10 @@
     $('#closeUniversityEvent').onclick = () => closeModal('universityEventBackdrop');
     $('#addTaskFromUniversityEventBtn').onclick = () => { if (selectedUniversityEventId) addTaskFromUniversityEvent(selectedUniversityEventId); };
     $('#weekStrip').addEventListener('click', (event) => { const button = event.target.closest('[data-day]'); if (!button) return; weekList=false; currentDate = startOfDay(dateFromKey(button.dataset.day)); renderAll(); });
+    $('#taskCounts').onclick=e=>{
+      const key=e.target.closest('[data-quick]')?.dataset.quick;
+      if(key){activeFilter=activeFilter===key?'all':key;renderTasks();}
+    };
     $('#taskSearch').addEventListener('input', renderTasks); $('#filterButton').addEventListener('click', () => { const popover = $('#filterPopover'); popover.hidden = !popover.hidden; });
     $('#filterPopover').addEventListener('click', (event) => { const button = event.target.closest('[data-filter]'); if (!button) return; activeFilter = button.dataset.filter; $('#filterPopover').hidden = true; renderTasks(); });
 
@@ -1830,6 +2082,15 @@
   }
 
   function handleDelegatedActions(event) {
+    const plan=event.target.closest('[data-plan-task]');
+    if(plan){
+      const task=byId(plan.dataset.planTask);
+      if(!task || task.done)return;
+      moveId=task.id;moving=true;weekList=false;
+      $('#scheduleQuery').value='';
+      currentDate=task.scheduledDate && task.scheduledDate>=todayKey()?dateFromKey(task.scheduledDate):startOfDay(new Date());
+      switchView('calendar');return;
+    }
     const add=event.target.closest('[data-add-task-uni]');
     if(add){addTaskFromUniversityEvent(add.dataset.addTaskUni);return;}
     const uniButton = event.target.closest('[data-open-uni-event]');
@@ -2084,6 +2345,8 @@
       if(switching){
         closeAllModals();
         $('#campusDialog')?.close();
+        $('#habitDialog').close();editName();cancelDrag();moveId='';moving=false;
+        $('#habitRows').replaceChildren();$('#moveContents').replaceChildren();
         resetFocusTimer(); focusTaskId=null;
         currentDate=startOfDay(new Date());activeFilter='all';
         $('#taskForm').reset();
@@ -2103,7 +2366,7 @@
       normalize, toast:showToast,
       empty:()=>normalize(DEFAULTS),
       guest:()=>clone(guest),
-      editing:()=>!!document.querySelector('.modal-backdrop.open,dialog[open]') ||
+      editing:()=>!!drag||!!document.querySelector('.modal-backdrop.open,dialog[open]') ||
         document.activeElement===$('#profileNameInput'),
       enter(write,plan){
         guest=snapshot();
@@ -2145,7 +2408,7 @@
 
   // Lightweight QA hooks used only by automated regression tests.
   if (globalThis.__TAVRIMO_QA__) globalThis.__TAVRIMO_TEST__ = {
-    getData: () => clone(data), upcomingRows, matchingEvents, dayLoad,
+    getData: () => clone(data), reportFor,streak,placeTask,upcomingRows, matchingEvents, dayLoad,
     setData: (raw) => { data = normalizeData(raw); },
     setCurrentViewForTest: (view) => { currentView = view; renderChrome(); },
     renderChrome,

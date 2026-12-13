@@ -63,11 +63,24 @@ export function merge(base,local,remote,choice) {
   };
   const sessions=rows(base.focus.sessions,local.focus.sessions,remote.focus.sessions,
     s=>s.completedAt,(b,l,r)=>pick(b,l,r,'Фокус')).sort((a,b)=>a.completedAt.localeCompare(b.completedAt)).slice(-500);
+  // Older clients preserve unknown settings, including the habit list.
+  const settings=Object.fromEntries(Object.keys(local.settings).filter(k=>k!=='habits')
+    .map(k=>[k,pick(base.settings[k],local.settings[k],remote.settings[k],'Настройки')]));
+  if(local.settings.habits || remote.settings.habits || base.settings.habits){
+    settings.habits=rows(base.settings.habits||[],local.settings.habits||[],remote.settings.habits||[],h=>h.id,(b,l,r)=>{
+      const label=(l||r).name;
+      if(!b||!l||!r)return pick(b,l,r,label);
+      const dates=[b,l,r].map(h=>new Set(h.dates));
+      return {...b,name:pick(b.name,l.name,r.name,label),
+        dates:[...new Set([...l.dates,...r.dates])].filter(day=>
+          pick(...dates.map(set=>set.has(day)),label)).sort()};
+    });
+  }
   const plan={...remote,
     tasks:rows(base.tasks,local.tasks,remote.tasks,t=>t.id,task),
     externalCalendars:rows(base.externalCalendars,local.externalCalendars,remote.externalCalendars,c=>c.id,calendar),
     focus:{sessions,totalMinutes:sessions.reduce((sum,s)=>sum+s.minutes,0)},
-    settings:Object.fromEntries(Object.keys(local.settings).map(k=>[k,pick(base.settings[k],local.settings[k],remote.settings[k],'Настройки')])),
+    settings,
     profile:pick(base.profile,local.profile,remote.profile,'Аватар'),
     university:pick(base.university,local.university,remote.university,'Расписание'),
     reminder:pick(base.reminder,local.reminder,remote.reminder,'Напоминания')
