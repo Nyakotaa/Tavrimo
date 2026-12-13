@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '13.0.0';
+  const APP_VERSION = '13.1.0';
   const SCHEMA_VERSION = 17;
   const STORAGE_KEY = 'tavrimo-planner-v17';
   const LEGACY_KEYS = [
@@ -45,6 +45,7 @@
     profile: { avatarDataUrl: '' }
   };
 
+  let accountWrite = null;
   let dataLoadError = '';
   let data = loadData();
   let currentDate = startOfDay(new Date());
@@ -540,7 +541,7 @@
     const list = Array.isArray(rawCalendars) ? rawCalendars.slice(0, 20) : [];
     return list.map((raw, index) => {
       const provider = ['google', 'outlook', 'apple', 'ics', 'other'].includes(raw?.provider) ? raw.provider : 'ics';
-      // All imported sources are local snapshots in 13.0.0.
+      // All imported sources are local snapshots in 13.1.0.
       const sourceType = 'file';
       const feedUrl = '';
       const id = String(raw?.id || `calendar-${index + 1}`).trim().slice(0, 100) || `calendar-${index + 1}`;
@@ -780,7 +781,8 @@
 
   function saveData() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      if (accountWrite) accountWrite();
+      else localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
       campus?.schedule();
       return true;
     } catch {
@@ -940,7 +942,7 @@
   function resetAllData() {
     data = clone(DEFAULTS);
     campus?.stop();
-    [STORAGE_KEY, ...LEGACY_KEYS].forEach((key) => localStorage.removeItem(key));
+    if (!accountWrite) [STORAGE_KEY, ...LEGACY_KEYS].forEach((key) => localStorage.removeItem(key));
     currentDate = startOfDay(new Date()); activeFilter = 'all'; resetFocusTimer(); closeAllModals(); saveData(); renderAll();
     showToast('Данные очищены.');
   }
@@ -1231,7 +1233,7 @@
   async function fetchExternalCalendarFeed() {
     throw new Error('Ссылки календарей отключены. Импортируй локальный .ics-файл.');
   }
-  async function addExternalCalendarFeed() { showToast('В 13.0.0 календарь добавляется только из локального .ics-файла.'); return false; }
+  async function addExternalCalendarFeed() { showToast('В 13.1.0 календарь добавляется только из локального .ics-файла.'); return false; }
   async function refreshExternalCalendar() { return false; }
   async function refreshExternalCalendars() { return false; }
   function scheduleExternalCalendarSync() { return false; }
@@ -1265,7 +1267,7 @@
     data = { ...data, settings: { ...data.settings, displayName: nextName } };
     if (!saveData()) { data = previous; renderProfile(); return false; }
     renderAll();
-    showToast('Профиль сохранён на этом устройстве.');
+    showToast('Профиль сохранён.');
     return true;
   }
 
@@ -1519,7 +1521,7 @@
         const parsed = parseBackupData(String(reader.result || ''));
         const taskCount = parsed.tasks.length;
         const accepted = confirm(
-          `Импорт заменит текущие задачи, настройки, статистику и подключённые календари. ` +
+          `Импорт заменит текущие задачи, настройки, статистику и подключённые календари. ${accountWrite ? "Изменения попадут на все устройства аккаунта. " : ""}` +
           `Перед продолжением сохрани текущие данные через «Настройки → Экспортировать». ` +
           `В выбранной копии задач: ${taskCount}. Продолжить?`
         );
@@ -1701,7 +1703,7 @@
     });
 
     $('#exportBtn').onclick = exportData; $('#importInput').addEventListener('change', (event) => { const file = event.target.files?.[0]; if (file) handleSettingsImportFile(file); event.target.value = ''; });
-    $('#resetBtn').onclick = () => { if (confirm('Удалить все задачи, расписание и статистику?')) resetAllData(); };
+    $('#resetBtn').onclick = () => { if (confirm(accountWrite?'Удалить задачи, расписание и статистику аккаунта на всех устройствах?':'Удалить все задачи, расписание и статистику?')) resetAllData(); };
     window.addEventListener('offline', () => showToast('Офлайн-режим: сохранённые события и задачи остаются на устройстве.'));
     window.addEventListener('scroll', () => $('#topbar').classList.toggle('scrolled', window.scrollY > 4), { passive: true });
     document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeAllModals(); });
@@ -1921,6 +1923,7 @@
     setInterval(refreshClock,30000);
     document.addEventListener('visibilitychange',refreshClock);
     campus=window.startCampus({
+      preferenceChanged(value){if(accountWrite) saveData(); else localStorage.setItem("tavrimo-lead",String(value));},
       current:()=>campusCalendar()?.campus,
       apply:applyWeek,
       warn(warning,full) {
@@ -1954,6 +1957,52 @@
     }
   }
 
+  function startAccountBridge() {
+    if (!window.startAccounts) {
+      $('#accountStatus').textContent='Облачный модуль недоступен. План сохранится на устройстве.';
+      return;
+    }
+    const normalize=raw=>({...normalizeData(raw),reminder:[5,15,30,60].includes(raw.reminder)?raw.reminder:0});
+    const snapshot=()=>({...clone(data),reminder:campus?.preference()||0});
+    let guest;
+    function apply(plan,switching=false) {
+      campus?.stop();
+      if(switching){
+        closeAllModals();
+        $('#campusDialog')?.close();
+        resetFocusTimer(); focusTaskId=null;
+        currentDate=startOfDay(new Date());activeFilter='all';
+        $('#taskForm').reset();
+        $('#universityEventTitle').textContent='';
+        $('#universityEventDetails').replaceChildren();
+        $('#nextClassTitle').textContent='';
+        $('#nextClassMeta').textContent='';
+      }
+      data=normalizeData(plan);
+      renderAll();
+      if(switching) resetFocusTimer();
+      campus?.restore(plan.reminder);
+    }
+    window.startAccounts({
+      normalize, toast:showToast,
+      empty:()=>normalize(DEFAULTS),
+      guest:()=>clone(guest),
+      editing:()=>!!document.querySelector('.modal-backdrop.open,dialog[open]') ||
+        document.activeElement===$('#profileNameInput'),
+      enter(write,plan){
+        guest=snapshot();
+        accountWrite=()=>write(snapshot());
+        apply(plan,true);
+      },
+      apply,
+      leave(){
+        accountWrite=null;
+        apply(guest,true);
+        guest=null;
+      }
+    });
+  }
+
   function boot() {
     const startedAt = Date.now();
     let initialized = false;
@@ -1966,6 +2015,7 @@
       initialized = true;
       try { startPlannerServices(); } catch (e) { console.error(e); }
       if (dataLoadError) showToast(dataLoadError);
+      else startAccountBridge();
     } catch (error) {
       const status = $('#startupSplashStatus');
       if (status) status.textContent = 'Не удалось открыть приложение';

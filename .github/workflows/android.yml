@@ -1,0 +1,56 @@
+name: Android preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/cloud-accounts]
+  pull_request:
+    branches: [main]
+    paths: ['accounts/**', 'tools/android.mjs', 'tools/native.mjs', 'tools/mobile-build.mjs', 'capacitor.config.json', '.github/workflows/android.yml']
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - run: npm ci && npm test
+      - run: npm run android:prepare
+        env:
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
+      - name: Build debug APK
+        working-directory: android
+        run: bash gradlew --no-daemon :app:assembleDebug
+      - name: Verify signature, package and offline assets
+        run: |
+          set -eu
+          apk=Tavrimo-preview.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$apk"
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/apksigner" verify --verbose --print-certs "$apk"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/metadata"
+          grep "package: name='app.tavrimo.planner'" "$RUNNER_TEMP/metadata"
+          grep 'android.permission.POST_NOTIFICATIONS' "$RUNNER_TEMP/metadata"
+          for file in index.html cloud-bundle.js native.js app.js campus.js mobile.css; do
+            unzip -p "$apk" "assets/public/$file" | cmp - "www/$file"
+          done
+          sha256sum "$apk" | tee SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tavrimo-Android-preview
+          path: |
+            Tavrimo-preview.apk
+            SHA256SUMS
+          retention-days: 30
+          if-no-files-found: error

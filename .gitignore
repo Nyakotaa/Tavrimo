@@ -7,3 +7,8 @@ Thumbs.db
 node_modules/
 *.sqlite*
 www/
+/android/
+
+/cloud-bundle.js
+*-debug.log
+.firebase/

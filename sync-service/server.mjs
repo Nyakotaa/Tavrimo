@@ -25,6 +25,14 @@ app.use('/api', (req,res,next)=>{
   hits.set(req.ip,n);
   next();
 });
+// Only publish Firebase web identifiers. Admin credentials never belong here.
+app.get('/api/client-config',(_req,res)=>{
+  if (process.env.TAVRIMO_EMULATORS==='1' && process.env.NODE_ENV!=='production') {
+    return res.json({projectId:'demo-tavrimo',apiKey:'demo-api-key',appId:'demo-tavrimo-web',emulator:true});
+  }
+  const {FIREBASE_PROJECT_ID:projectId,FIREBASE_API_KEY:apiKey,FIREBASE_APP_ID:appId}=process.env;
+  res.json(projectId && apiKey && appId ? {projectId,apiKey,appId,authDomain:projectId+'.firebaseapp.com'} : {});
+});
 app.get('/api/campus/universities',async (_req,res)=>res.json(await source.universities()));
 app.get('/api/campus/groups',async (req,res)=>{
   const {uni,q} = req.query;

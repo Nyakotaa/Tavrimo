@@ -1,4 +1,4 @@
-name: Tavrimo 13.0.0 CI
+name: Tavrimo 13.1.0 CI
 
 on:
   push:
@@ -24,13 +24,13 @@ jobs:
         run: node --check app.js
       - run: node --check campus.js && node --test sync-service/campus.test.mjs
       - name: Run Tavrimo regression suite
-        run: node tools/run_regression.mjs
-      - name: Package complete 13.0.0 source archive
-        run: git archive --format=zip --prefix=Tavrimo_13.0.0/ HEAD -o Tavrimo_13.0.0_Source.zip
+        run: npm test
+      - name: Package complete 13.1.0 source archive
+        run: git archive --format=zip --prefix=Tavrimo_13.1.0/ HEAD -o Tavrimo_13.1.0_Source.zip
       - name: Upload source archive
         uses: actions/upload-artifact@v4
         with:
-          name: Tavrimo_13.0.0_Source
-          path: Tavrimo_13.0.0_Source.zip
+          name: Tavrimo_13.1.0_Source
+          path: Tavrimo_13.1.0_Source.zip
           if-no-files-found: error
           retention-days: 30

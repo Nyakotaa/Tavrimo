@@ -215,7 +215,7 @@ window.startCampus = function (planner) {
   el('bell').onclick=()=>{showPrefs(); open(true);};
   if (lead) el('lead').value=String(lead);
   el('lead').onchange=()=>{
-    if (lead) { lead=Number(el('lead').value); localStorage.setItem(key,lead); check(); }
+    if (lead) { lead=Number(el('lead').value); planner.preferenceChanged(lead); check(); }
   };
   el('enableAlerts').onclick=async ()=>{
     if (lead) lead=0;
@@ -224,11 +224,15 @@ window.startCampus = function (planner) {
       if (!ok) { el('alertStatus').textContent='Разреши уведомления в настройках устройства.'; return; }
       lead=Number(el('lead').value);
     }
-    localStorage.setItem(key,lead);
+    planner.preferenceChanged(lead);
     showPrefs(); check();
     if (lead) notify('Напоминания включены','За '+lead+' мин до начала','welcome');
   };
   showPrefs(); check();
   if (!native) setInterval(check,30000);
-  return {render,notify,schedule,stop(){generation++; syncing=false; render();}};
+  return {render,notify,schedule,preference:()=>lead,restore(value){
+    lead=Number(value)||0;
+    el('lead').value=String(lead||15);
+    render();showPrefs();schedule();resume();
+  },stop(){generation++; syncing=false; render();}};
 };
