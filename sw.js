@@ -1,8 +1,8 @@
-const VERSION = 'tavrimo-v15.1.0-agenda-1';
+const VERSION = 'tavrimo-v15.1.1-agenda-1';
 const SHELL = [
-  './campus.js?v=15.1.0', './mobile.css?v=15.1.0',
-  './', './index.html', './style.css?v=15.1.0', './spotify-dark.css?v=15.1.0',
-  './calendar-update.css?v=15.1.0', './app.js?v=15.1.0', './config.js?v=15.1.0',
+  './campus.js?v=15.1.1', './mobile.css?v=15.1.1',
+  './', './index.html', './style.css?v=15.1.1', './spotify-dark.css?v=15.1.1',
+  './calendar-update.css?v=15.1.1', './app.js?v=15.1.1', './config.js?v=15.1.1',
   './manifest.webmanifest', './404.html',
   './assets/branding/tavrimo-cup-mark.png', './assets/icons/apple-touch-icon-v17.png',
   './assets/icons/icon-180.png', './assets/icons/icon-192.png', './assets/icons/icon-512.png',
@@ -10,7 +10,7 @@ const SHELL = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(VERSION).then((cache) => Promise.all([cache.addAll(SHELL), cache.add('./cloud-bundle.js?v=15.1.0').catch(()=>{})])).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(VERSION).then((cache) => Promise.all([cache.addAll(SHELL), cache.add('./cloud-bundle.js?v=15.1.1').catch(()=>{})])).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {

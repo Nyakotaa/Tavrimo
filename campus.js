@@ -83,7 +83,7 @@ window.startCampus = function (planner) {
     const ticket=++request;
     activeGroup=id;
     const info=el('backgroundInfo');
-    info.textContent=id?'Проверка двух недель примерно раз в час при наличии сети.':'При включении Android будет загружать две недели расписания при закрытом приложении.';
+    info.textContent=id?'Две недели · примерно раз в час при наличии сети.':'Android обновит расписание на две недели в фоне.';
     try{
       const result=await background(id);
       if(!id || ticket!==request || current()?.id!==id) return;
@@ -111,7 +111,7 @@ window.startCampus = function (planner) {
     const c=current();
     el('connected').hidden=!c;
     el('campusName').textContent=c?groupName(c):'Расписание вуза';
-    el('campusHint').textContent=c ? c.short+' · '+(c.warning || 'обновлено '+time(c.at)) : '';
+    el('campusHint').textContent=c ? c.short+' · '+(c.warning || 'обновлено '+time(c.at)) : 'Выбрать вуз и группу';
     if (c) {
       el('connectedName').textContent=c.short+' · '+groupName(c);
       const keys=Object.keys(c.known).sort();
@@ -245,7 +245,7 @@ window.startCampus = function (planner) {
       Notification.permission==='denied'?'Уведомления заблокированы в настройках браузера.':'Напоминания работают, пока приложение открыто. В фоне браузер может их задержать.';
     el('enableAlerts').disabled=!lead && (!supported || Notification.permission==='denied');
     if (native) {
-      el('alertStatus').textContent='Телефон сохранит до 60 ближайших напоминаний. В режиме экономии энергии возможны задержки.';
+      el('alertStatus').textContent='До 60 напоминаний. Энергосбережение может задержать сигнал.';
       el('enableAlerts').disabled=false;
     }
     const minutes=lead || Number(el('lead').value);
