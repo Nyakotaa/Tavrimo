@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '15.1.1';
+  const APP_VERSION = '15.2.0';
   const SCHEMA_VERSION = 17;
   const STORAGE_KEY = 'tavrimo-planner-v17';
   const LEGACY_KEYS = [
@@ -541,7 +541,7 @@
     const list = Array.isArray(rawCalendars) ? rawCalendars.slice(0, 20) : [];
     return list.map((raw, index) => {
       const provider = ['google', 'outlook', 'apple', 'ics', 'other'].includes(raw?.provider) ? raw.provider : 'ics';
-      // All imported sources are local snapshots in 15.1.1.
+      // All imported sources are local snapshots in 15.2.0.
       const sourceType = 'file';
       const feedUrl = '';
       const id = String(raw?.id || `calendar-${index + 1}`).trim().slice(0, 100) || `calendar-${index + 1}`;

@@ -1,4 +1,5 @@
 import {existsSync, readFileSync, writeFileSync, copyFileSync, readdirSync, mkdirSync} from 'node:fs';
+import {mobileCode} from './updates/version.mjs';
 import {execFileSync} from 'node:child_process';
 const cap=(...args)=>execFileSync(process.execPath,['node_modules/@capacitor/cli/bin/capacitor',...args],{stdio:'inherit'});
 if (!existsSync('android')) cap('add','android');
@@ -6,14 +7,22 @@ else cap('sync','android');
 const main='android/app/src/main';
 const res=main+'/res';
 const version=JSON.parse(readFileSync('package.json')).version;
-const code=Number(process.env.ANDROID_VERSION_CODE||130000);
+const stable=process.env.TAVRIMO_CHANNEL==='mobile';
+const appId=stable?'app.tavrimo.mobile':'app.tavrimo.planner';
+const label=stable?'Tavrimo Mobile':'Tavrimo';
+const code=stable?mobileCode(version):Number(process.env.ANDROID_VERSION_CODE||130000);
 if (!Number.isSafeInteger(code)||code<1||code>2100000000) throw Error('Invalid versionCode');
 function edit(file,transform){
   const before=readFileSync(file,'utf8');
   const after=transform(before);
   if(after!==before) writeFileSync(file,after);
 }
-edit('android/app/build.gradle',s=>s.replace(/versionCode \d+/, 'versionCode '+code)
+// Keep Java namespace and resources stable. The new application ID lets Android
+// retain the old preview and its sandbox throughout migration.
+edit(main+'/assets/capacitor.config.json',s=>JSON.stringify({...JSON.parse(s),appId,appName:label},null,2));
+edit(res+'/values/strings.xml',s=>s.replace(/(<string name="(?:app_name|title_activity_main)">)[^<]+/g,'$1'+label)
+  .replace(/(<string name="(?:package_name|custom_url_scheme)">)[^<]+/g,'$1'+appId));
+edit('android/app/build.gradle',s=>s.replace(/applicationId "[^"]+"/,'applicationId "'+appId+'"').replace(/versionCode \d+/, 'versionCode '+code)
   .replace(/versionName "[^"]+"/,'versionName "'+version+'"'));
 edit(main+'/AndroidManifest.xml',s=>s.replace('android:allowBackup="true"',
   'android:allowBackup="false" android:usesCleartextTraffic="false"'));
@@ -70,3 +79,7 @@ const endpoint=new URL(process.env.CAMPUS_BASE || 'https://tavrimo-rea-sync.onre
 if(endpoint.protocol!=='https:' || !endpoint.pathname.endsWith('/')) throw Error('Invalid campus endpoint');
 writeFileSync(pkg+'/ScheduleWorker.java',readFileSync('widgets/java/ScheduleWorker.java','utf8')
   .replace('"CAMPUS_ENDPOINT"', JSON.stringify(endpoint.href+'week?id=')));
+
+edit(main+'/AndroidManifest.xml',s=>s
+  .replace(/android:name="\.(MainActivity|PlannerWidgets)/g,'android:name="app.tavrimo.planner.$1')
+  .replace(/android:label="Tavrimo(?: Mobile)? · /g,'android:label="'+label+' · '));
