@@ -1,0 +1,78 @@
+name: Tavrimo Mobile
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['VERSION', '.github/workflows/mobile.yml', 'tools/updates/**', 'tools/android.mjs']
+  pull_request:
+    branches: [main]
+    paths: ['VERSION', '.github/workflows/mobile.yml', 'tools/updates/**', 'tools/android.mjs']
+permissions:
+  contents: read
+jobs:
+  mobile:
+    name: Build and verify Android package
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - run: npm ci && npm test
+      - run: TAVRIMO_CHANNEL=mobile npm run android:prepare
+      - run: bash gradlew --no-daemon :app:assembleRelease
+        working-directory: android
+      - name: Verify local signing, identity, manifest and assets
+        run: bash tools/updates/prepare.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mobile-core
+          path: kit/
+          retention-days: 7
+          if-no-files-found: error
+  windows:
+    name: Portable Windows x64 kit
+    needs: mobile
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: mobile-core
+          path: kit
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          architecture: x64
+      - name: Bundle runtime and test on Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          jlink --add-modules "java.base,java.logging,java.xml,jdk.crypto.ec,jdk.localedata,java.naming,java.management,jdk.charsets" --include-locales="en,ru" --strip-debug --no-header-files --no-man-pages --compress=2 --output kit/runtime
+          javac --release 21 -encoding UTF-8 -cp "kit/lib/*;kit/lib" -d "$env:RUNNER_TEMP" tools/updates/SignerTest.java
+          Set-Location kit
+          if (!(Test-Path runtime/bin/keytool.exe)) {throw 'keytool missing'}
+          & ./runtime/bin/java.exe "-Duser.home=$env:RUNNER_TEMP/test-home" -cp "lib/*;lib;$env:RUNNER_TEMP" SignerTest
+          Remove-Item first.apk,Tavrimo-Mobile.apk
+          if (Get-ChildItem -Recurse -Include *.apk,*.p12,*.jks) {throw 'Unexpected credentials or APK'}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tavrimo-Mobile-Windows-x64
+          path: kit/
+          compression-level: 9
+          retention-days: 30
+          if-no-files-found: error
