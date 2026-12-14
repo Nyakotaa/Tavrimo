@@ -2,7 +2,10 @@ name: Tavrimo Mobile
 on:
   workflow_dispatch:
   push:
-    branches: [feature/tavrimo-15-2, main]
+    branches: [main]
+    paths: ['VERSION', '.github/workflows/mobile.yml', 'tools/updates/**', 'tools/android.mjs']
+  pull_request:
+    branches: [main]
     paths: ['VERSION', '.github/workflows/mobile.yml', 'tools/updates/**', 'tools/android.mjs']
 permissions:
   contents: read
