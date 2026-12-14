@@ -35,3 +35,9 @@ assert.match(importSource, /const previousData = data/);
 assert.match(importSource, /if \(!saveData\(\)\) \{\s*data = previousData/s, 'Failed persistence must roll back in-memory state');
 
 console.log('Backup import safety tests passed.');
+const empty = api.parseBackupData('{"tasks":[]}');
+const warning = api.backupPreview(parsed, empty, true);
+assert.match(warning, /Задачи: 1 → 0/);
+assert.match(warning, /все устройства/);
+assert.doesNotMatch(api.backupPreview(empty, parsed, false), /все устройства/);
+assert.match(api.backupPreview({...parsed,externalCalendars:[{campus:{}}]},empty,false), /группу заново/);

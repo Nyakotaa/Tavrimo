@@ -30,4 +30,4 @@ process.stdout.write('\nRegression summary: ' + passed + '/' + tests.length + ' 
 if (failed.length) {
   for (const item of failed) process.stderr.write('FAILED ' + item.test + ' (status=' + item.status + ', signal=' + (item.signal || 'none') + ')\n');
   process.exitCode = 1;
-} else process.stdout.write('All current Tavrimo 15.2.0 regression tests passed.\n');
+} else process.stdout.write('All current Tavrimo 16.0.0 regression tests passed.\n');

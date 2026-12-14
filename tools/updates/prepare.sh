@@ -30,7 +30,7 @@ grep -F "launchable-activity: name='app.tavrimo.planner.MainActivity'" "$RUNNER_
 grep -F 'app.tavrimo.planner.PlannerWidgets$Day' "$RUNNER_TEMP/manifest"
 grep -F 'app.tavrimo.planner.PlannerWidgets$Classes' "$RUNNER_TEMP/manifest"
 grep -F 'app.tavrimo.mobile.fileprovider' "$RUNNER_TEMP/manifest"
-for f in index.html native.js cloud-bundle.js app.js campus.js mobile.css; do
+for f in updates.js index.html native.js cloud-bundle.js app.js campus.js mobile.css; do
   unzip -p Tavrimo-Mobile.apk "assets/public/$f" | cmp - "../www/$f"
 done
 rm first.apk Tavrimo-Mobile.apk first.apk.verify Tavrimo-Mobile.apk.verify

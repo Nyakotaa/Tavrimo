@@ -1,12 +1,17 @@
 name: Tavrimo Mobile
 on:
   workflow_dispatch:
+    inputs:
+      draft_release:
+        description: Create a draft GitHub Release with the Windows kit
+        type: boolean
+        default: false
   push:
     branches: [main]
-    paths: ['VERSION', '.github/workflows/mobile.yml', 'tools/updates/**', 'tools/android.mjs']
+    paths: ['VERSION', 'updates.js', '.github/workflows/mobile.yml', 'tools/updates/**', 'tools/android.mjs']
   pull_request:
     branches: [main]
-    paths: ['VERSION', '.github/workflows/mobile.yml', 'tools/updates/**', 'tools/android.mjs']
+    paths: ['VERSION', 'updates.js', '.github/workflows/mobile.yml', 'tools/updates/**', 'tools/android.mjs']
 permissions:
   contents: read
 jobs:
@@ -76,3 +81,25 @@ jobs:
           compression-level: 9
           retention-days: 30
           if-no-files-found: error
+  draft:
+    name: Prepare release for owner review
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.draft_release
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Tavrimo-Mobile-Windows-x64
+          path: kit
+      - name: Create unpublished release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(tr -d '\r\n' < kit/VERSION)
+          [[ "$version" =~ ^[1-9][0-9]*\.[0-9]{1,2}\.[0-9]{1,2}$ ]]
+          name="Tavrimo-Mobile-$version-Windows-x64.zip"
+          (cd kit && zip -qr "../$name" .)
+          gh release create "mobile-v$version" "$name" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Tavrimo Mobile $version" --notes "Комплект Windows x64. Для обновления используйте прежний ключ подписи."
