@@ -127,9 +127,9 @@
   function formatDuration(minutes) {
     const m = Math.max(0, Math.round(Number(minutes) || 0));
     const hours = Math.floor(m / 60); const mins = m % 60;
-    if (hours && mins) return `${hours}ч ${mins}м`;
-    if (hours) return `${hours}ч`;
-    return `${mins}м`;
+    if (hours && mins) return `${hours} ч ${mins} мин`;
+    if (hours) return `${hours} ч`;
+    return `${mins} мин`;
   }
   function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>'"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
@@ -1358,6 +1358,7 @@
     $('#goToday').hidden=isToday;
     const timeline=getAgendaItemsForDate(currentDate,true);
     $('#todayScheduleTimeline').innerHTML = timeline.length ? timeline.map((entry) => entry.kind === 'class' ? renderHomeUniversityEvent(entry.item) : renderHomeTask(entry.item)).join('') : emptyState(c&&!c.known[key]?'Расписание пока недоступно':'День свободен', 'Добавь задачу через «+».');
+    $('.schedule-primary-section').hidden = !timeline.length && inbox.length>0 && isToday && !(c&&!c.known[key]);
     $('#inboxSection').hidden=!inbox.length;
     $('#inboxCount').textContent = String(inbox.length);
     $('#todayInbox').innerHTML = inbox.length ? inbox.slice(0, 8).map(renderInboxRow).join('') : emptyState('Входящих задач нет.', 'Все открытые задачи уже имеют ручное время.');
@@ -1432,7 +1433,8 @@
     $('#clearLens').hidden=!filtered;
     $$('#taskLens [data-quick]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.quick===activeFilter)));
     if(filtered) $('#taskSummary').textContent='Найдено · '+tasks.length;
-    $('#filterCount').textContent = activeFilter === 'all' ? '' : `· ${filterLabel(activeFilter)}`;
+    $('#filterCount').textContent = ['due','open'].includes(activeFilter) ? '· '+filterLabel(activeFilter) : '';
+    $('#filterButton').setAttribute('aria-label','Фильтр · '+filterLabel(activeFilter));
     $$('#filterPopover button').forEach((button) => button.classList.toggle('active', button.dataset.filter === activeFilter));
     $('#allTaskList').innerHTML = tasks.length ? tasks.map(renderTaskRow).join('') : emptyState(filtered ? 'Нет совпадений' : 'Задач пока нет.', filtered ? 'Измени поиск или сбрось фильтры.' : 'Добавь первую задачу через +.');
   }
@@ -2030,7 +2032,7 @@
       data.tasks.unshift(item);
       if(!saveData()){data.tasks.shift();return;}
       input.value='';$('#taskSearch').value='';activeFilter='inbox';$('#filterPopover').hidden=true;
-      renderAll();showToast('Добавлено без времени · 30 мин');
+      renderAll();showToast('Добавлено · 30 мин');
     };
     $('#clearLens').onclick=()=>{activeFilter='all';$('#taskSearch').value='';$('#filterPopover').hidden=true;renderTasks();};
     $('#taskLens').onclick=$('#taskCounts').onclick=e=>{
@@ -2341,7 +2343,7 @@
       if (document.hidden || (previousDay===todayKey() && previousMinute===nowMinutes())) return;
       if (dateKey(currentDate)===previousDay && previousDay!==todayKey()) currentDate=startOfDay(new Date());
       previousDay=todayKey(); previousMinute=nowMinutes();
-      renderToday(); renderCalendar(); renderTasks(); updateFocusUI(); publishWidgets();
+      renderToday(); renderCalendar(); renderTasks(); updateFocusUI();
     }
     setInterval(refreshClock,30000);
     document.addEventListener('visibilitychange',refreshClock);

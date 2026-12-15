@@ -348,3 +348,8 @@ html[data-landscape=off] #dailyPulse{border-radius:18px;background:var(--surface
   :is(#dockToggle,#captureTask button,#taskLens button,#taskCounts button){transition:transform .16s ease,background-color .2s ease}
   :is(#dockToggle,#captureTask button,#taskLens button,#taskCounts button):active{transform:scale(.96)}
 }
+#taskSearch:focus-visible{outline:none}
+#tasksView .search-field:focus-within{box-shadow:inset 0 0 0 1.5px var(--accent)}
+#dailyPulse b{font-size:clamp(14px,4vw,19px)}
+#toast{width:max-content;max-width:calc(100vw - 32px)}
+#tasksView .page-intro .eyebrow{display:none}

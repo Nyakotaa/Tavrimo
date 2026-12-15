@@ -8,10 +8,10 @@ on:
         default: false
   push:
     branches: [main]
-    paths: ['VERSION', 'updates.js', '.github/workflows/mobile.yml', 'tools/updates/**', 'tools/android.mjs']
+    paths: ['VERSION', 'app.js', 'index.html', 'mobile.css', 'campus.js', 'tools/native.mjs', 'updates.js', '.github/workflows/mobile.yml', 'tools/updates/**', 'tools/android.mjs']
   pull_request:
     branches: [main]
-    paths: ['VERSION', 'updates.js', '.github/workflows/mobile.yml', 'tools/updates/**', 'tools/android.mjs']
+    paths: ['VERSION', 'app.js', 'index.html', 'mobile.css', 'campus.js', 'tools/native.mjs', 'updates.js', '.github/workflows/mobile.yml', 'tools/updates/**', 'tools/android.mjs']
 permissions:
   contents: read
 jobs:
