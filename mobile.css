@@ -294,3 +294,28 @@ html[data-landscape=off] #dailyPulse{border-radius:18px;background:var(--surface
 #allTaskList .badge{font-size:11px}
 .toPlanner{height:44px;width:44px;border:0;background:transparent;color:var(--accent);display:grid;place-items:center}
 .toPlanner svg{width:24px;pointer-events:none}
+
+#updatesDialog {
+  background:var(--surface);color:var(--text);border:0;border-radius:26px 26px 0 0;
+  width:min(100%,480px);max-width:100%;margin:auto auto 0;max-height:90dvh;
+  padding:22px 20px calc(22px + env(safe-area-inset-bottom));overflow-y:auto;
+}
+#updatesDialog::backdrop{background:#04090aca;backdrop-filter:blur(5px)}
+#updatesDialog form{float:right}
+#updatesDialog form button{font-size:26px;width:44px;height:44px}
+#updatesDialog h2{margin:4px 0 18px;font-size:26px;letter-spacing:-.04em}
+#updatesDialog .releasePanel{background:var(--surface-soft);border-radius:18px;padding:18px}
+#updatesDialog small,#updatesDialog p:not(.eyebrow){color:var(--muted);font-size:13px;line-height:1.55}
+#updatesDialog strong{display:block;font-size:19px;margin:6px 0;letter-spacing:-.03em}
+#releaseNotes{white-space:pre-line;overflow-wrap:anywhere;margin:8px 0}
+#updatesDialog label{display:flex;align-items:center;gap:12px;min-height:62px;font-size:14px}
+#updatesDialog input[type=checkbox]{appearance:auto;width:20px;height:20px;accent-color:var(--accent)}
+#updatesDialog a,#copyUpdate{display:block;text-align:center;padding:13px 0;font-weight:650;color:var(--success);text-decoration:none;font-size:14px}
+#updatesDialog #updateLink{margin:14px 0 8px;background:var(--success);border-radius:15px;color:#101618;font-size:16px}
+#copyUpdate{width:100%;background:transparent;border:0}
+#updateHelp{margin:10px 0 0}
+#updatesDialog .releaseHistory{color:var(--muted);padding-bottom:0}
+#moreUpdates[data-new] small{color:var(--success)}
+#updatesDialog button:disabled{opacity:.6}
+@media(min-width:650px){#updatesDialog{margin:auto;border-radius:26px}}
+@media(prefers-reduced-motion:no-preference){#updatesDialog[open]{animation:arrive .22s ease-out}}

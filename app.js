@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '15.2.0';
+  const APP_VERSION = '16.0.0';
   const SCHEMA_VERSION = 17;
   const STORAGE_KEY = 'tavrimo-planner-v17';
   const LEGACY_KEYS = [
@@ -541,7 +541,7 @@
     const list = Array.isArray(rawCalendars) ? rawCalendars.slice(0, 20) : [];
     return list.map((raw, index) => {
       const provider = ['google', 'outlook', 'apple', 'ics', 'other'].includes(raw?.provider) ? raw.provider : 'ics';
-      // All imported sources are local snapshots in 15.2.0.
+      // All imported sources are local snapshots in 16.0.0.
       const sourceType = 'file';
       const feedUrl = '';
       const id = String(raw?.id || `calendar-${index + 1}`).trim().slice(0, 100) || `calendar-${index + 1}`;
@@ -1843,7 +1843,7 @@
 
   function exportData() {
     const json = JSON.stringify({ ...data, exportedAt: new Date().toISOString() }, null, 2);
-    const fileName = `tavrimo-backup-${todayKey()}.json`;
+    const fileName = `tavrimo-backup-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
     try {
       const file = new File([json], fileName, { type: 'application/json' });
       if (navigator.share && navigator.canShare?.({ files: [file] })) {
@@ -1869,18 +1869,30 @@
     return parsed;
   }
 
+  function backupPreview(current, incoming, synced) {
+    const rows = [
+      'Заменить план данными из копии?',
+      'Сейчас → после восстановления',
+      `Задачи: ${current.tasks.length} → ${incoming.tasks.length}`,
+      `Привычки: ${current.settings.habits.length} → ${incoming.settings.habits.length}`,
+      `Календари: ${current.externalCalendars.length} → ${incoming.externalCalendars.length}`,
+      'Настройки и статистика тоже заменятся.'
+    ];
+    if (synced) rows.push('Изменения затронут все устройства аккаунта.');
+    if (incoming.externalCalendars.some(c => c.campus) || current.externalCalendars.some(c => c.campus)) {
+      rows.push('Для обновления расписания выбери группу заново.');
+    }
+    rows.push('Для резервной копии выбери «Отмена», затем «Сохранить копию JSON».');
+    return rows.join('\n');
+  }
+
   function importData(file) {
     if (file.size > 2_000_000) { showToast('Резервная копия слишком большая.'); return; }
     const reader = new FileReader();
     reader.onload = () => {
       try {
         const parsed = parseBackupData(String(reader.result || ''));
-        const taskCount = parsed.tasks.length;
-        const accepted = confirm(
-          `Импорт заменит текущие задачи, настройки, статистику и подключённые календари. ${accountWrite ? "Изменения попадут на все устройства аккаунта. " : ""}` +
-          `Перед продолжением сохрани текущие данные через «Настройки → Экспортировать». ` +
-          `В выбранной копии задач: ${taskCount}. Продолжить?`
-        );
+        const accepted = confirm(backupPreview(data, parsed, !!accountWrite));
         if (!accepted) { showToast('Импорт отменён. Текущие данные сохранены.'); return; }
 
         // Keep the current in-memory state if LocalStorage rejects the replacement (for example, quota exceeded).
@@ -2431,7 +2443,7 @@
     isIcsScheduleFile,
     handleSettingsImportFile,
     parseIcsDateTime,
-    parseBackupData,
+    parseBackupData, backupPreview,
     normalizeUniversity,
     repairUniversityTaskConflicts,
     deadlineLabel,
