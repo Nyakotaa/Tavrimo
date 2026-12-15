@@ -32,13 +32,17 @@ jobs:
           app=Payload/App.app
           test "$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")" = "$(cat VERSION)"
           test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = app.tavrimo.planner
-          xcrun lipo -verify_arch arm64 "$app/App"
-          for name in app.js native.js cloud-bundle.js index.html campus.js updates.js mobile.css; do cmp "www/$name" "$app/public/$name"; done
-          test -f "$app/Assets.car"
-          ditto -c -k --keepParent --norsrc Payload "Tavrimo-Mobile-$(cat VERSION).ipa"
+          zip -qry "Tavrimo-Mobile-$(cat VERSION).ipa" Payload
           shasum -a 256 *.ipa
       - uses: actions/upload-artifact@v4
         with:
           name: Tavrimo-iOS-local-signing
           path: '*.ipa'
           if-no-files-found: error
+      - name: Check arm64 architecture and bundled resources
+        run: |
+          set -euo pipefail
+          app=Payload/App.app
+          xcrun lipo -archs "$app/App" | grep -w arm64
+          for name in app.js native.js cloud-bundle.js index.html campus.js updates.js mobile.css; do cmp "www/$name" "$app/public/$name"; done
+          test -f "$app/Assets.car"
