@@ -64,7 +64,21 @@ try {
     });
     assert.equal(await p.locator('#dayRail [aria-pressed=true]').getAttribute('data-date'),'2026-12-14');
     await shot('event','.home-schedule-main');await close('#closeUniversityEvent');
+    await shot('linked','.home-schedule-add');
+    await p.locator('#taskLinkedClassContext').scrollIntoViewIfNeeded();
+    await shot('linkedDetail');
+    assert.ok(await p.evaluate(()=>{
+      const sheet=document.querySelector('#taskSheetBackdrop .sheet');
+      return document.querySelector('#taskLinkedClassText').clientHeight>0 && sheet.scrollWidth===sheet.clientWidth;
+    }));
+    await close('#cancelTask');
     await shot('week','.tab[data-view=calendar]');
+    await shot('sunday','#weekStrip [data-day="2026-12-20"]');
+    assert.ok(await p.evaluate(()=>Array.from(document.querySelectorAll('#weekStrip .load-mini')).every(bar=>{
+      const a=bar.getBoundingClientRect(),b=bar.parentElement.getBoundingClientRect();
+      return a.left>=b.left+5 && a.right<=b.right-5;
+    })));
+    await p.click('#weekStrip [data-day="2026-12-14"]');
     await shot('list','#showWholeWeek');
     await shot('move','#showPlanner');
     await shot('library','.tab[data-view=tasks]');
@@ -75,6 +89,12 @@ try {
       return task && task===document.querySelector('#allTaskList .task-main') &&
         document.querySelectorAll('.view.active').length===1 && task.getClientRects().length>0;
     }), 'Rapid navigation must preserve the task list');
+    await p.fill('#taskSearch','несуществующая задача');
+    await p.waitForSelector('#allTaskList .empty-card');
+    await shot('empty');
+    assert.ok(await p.evaluate(()=>parseFloat(getComputedStyle(document.querySelector('#allTaskList .empty-card')).paddingLeft)>=16));
+    await p.fill('#taskSearch','');
+    await p.waitForSelector('#allTaskList .task-main');
     await shot('filters','#filterButton');
     await p.click('#filterButton');
     await shot('edit','#allTaskList .task-main');

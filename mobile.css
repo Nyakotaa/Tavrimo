@@ -434,3 +434,30 @@ html:has(#taskSheetBackdrop:not([hidden])){overflow:hidden;overscroll-behavior:n
  #tasksView .task-row{animation:none}
 }
 #alertSample span{white-space:pre-line;overflow-wrap:anywhere}
+
+/* A linked class can contain several long tokens, room numbers and a time range. */
+#taskSheetBackdrop .sheet,#taskForm{box-sizing:border-box;width:100%;min-width:0;max-width:100%}
+#taskForm #taskLinkedClassContext{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+#taskForm #taskLinkedClassText{line-height:1.45;overflow-wrap:anywhere;white-space:normal;font-size:14px}
+#taskForm #unlinkTaskClassBtn{padding:8px 4px;min-height:44px}
+#taskForm input:is([type=date],[type=time]){display:block;-webkit-appearance:none;appearance:none;min-inline-size:0;inline-size:100%;padding-inline:12px}
+#taskForm input::-webkit-datetime-edit{min-width:0;padding:0}
+#taskForm textarea{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:359px){
+ #taskForm #taskLinkedClassContext{grid-template-columns:minmax(0,1fr);gap:0}
+ #taskForm #unlinkTaskClassBtn{justify-self:end}
+}
+#tasksView #allTaskList .empty-card{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:6px;border:1px solid var(--line);border-radius:18px;
+  padding:18px;line-height:1.4;background:var(--surface);color:var(--muted);overflow-wrap:anywhere;font-size:14px
+}
+#tasksView #allTaskList .empty-card strong{font-size:16px;margin:0;color:var(--text)}
+#tasksView #allTaskList .empty-card span{margin:0;font-size:14px}
+#weekStrip{grid-template-columns:repeat(7,minmax(0,1fr))}
+#weekStrip .week-day{min-width:0;box-sizing:border-box;overflow:hidden;padding:8px 0 11px}
+#weekStrip .week-day .load-mini{width:60%;max-width:28px;height:3px;margin:6px auto 0;background:#394648;border-radius:4px}
+#weekStrip .week-day .load-mini span{background:var(--blue)}
+#weekStrip .week-day.active .load-mini{background:#0002}
+#weekStrip .week-day.active .load-mini span{background:#53351e}
+#weekStrip .week-day:not(.has-task) .load-mini{visibility:hidden}
+#tasksView #filterPopover button{font-size:14px}
