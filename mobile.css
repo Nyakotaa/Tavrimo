@@ -390,3 +390,74 @@ html[data-landscape=off] #dailyPulse{border-radius:18px;background:var(--surface
   .tab.active svg{transform:translateY(-2px)}
   :is(.calendar-block,.home-schedule-main,.task-main):active{transform:scale(.99)}
 }
+
+/* Task screens have a single vertical scroll axis. Keep the outer viewport stable. */
+html,body{overscroll-behavior-x:none;overflow-x:clip}
+html:has(#taskSheetBackdrop:not([hidden])){overflow:hidden;overscroll-behavior:none}
+#tasksView,#taskSheetBackdrop,#taskSheetBackdrop .sheet{touch-action:pan-y;overscroll-behavior-x:none;min-width:0;max-width:100%}
+#tasksView{overflow-x:clip}
+#taskSheetBackdrop{overflow:hidden;height:var(--visible-height,100dvh);bottom:auto;top:var(--visible-top,0px)}
+#taskSheetBackdrop .sheet{
+  min-height:0;max-height:calc(100% - max(8px,env(safe-area-inset-top)));
+  overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;scroll-padding-block:16px;
+}
+#taskForm,#taskForm .two-col{grid-template-columns:minmax(0,1fr)}
+#taskForm :is(input:not([type=checkbox]),textarea,select),#taskSearch,#captureTitle{
+  font-size:16px!important;min-width:0;max-width:100%;box-sizing:border-box;scroll-margin-block:12px
+}
+#taskForm :is(input:not([type=checkbox]),textarea,select){width:100%;min-height:46px}
+#taskForm input::-webkit-date-and-time-value{text-align:left;min-width:0}
+#taskForm select{white-space:nowrap;text-overflow:ellipsis}
+#taskForm textarea{resize:vertical;overflow-wrap:anywhere}
+#taskForm :is(.linked-class-note,.switch-row){flex-wrap:wrap}
+#taskForm .linked-class-note strong{white-space:normal;overflow-wrap:anywhere}
+#taskForm :is(.manual-hint,.field-note),#taskCounts button,#tasksView .badge,#tasksView .task-meta,#filterPopover button,
+#campusDialog :is(button,label,strong,p),.sheet :is(.uni-detail,.setting-row,.sheet-header){white-space:normal;overflow-wrap:anywhere;min-width:0}
+#tasksView :is(.task-row,.task-main,.task-badges,.task-title,.task-meta,.task-library,.search-row,.search-field,.badge),
+#taskForm>*,#alertTypes,#alertPanel{min-width:0;max-width:100%}
+#allTaskList .task-badges{flex-wrap:wrap;overflow:visible}
+#allTaskList .badge{height:auto;line-height:1.35}
+#tasksView .search-field{display:flex;align-items:center}
+#tasksView .search-field svg{flex:none}
+#tasksView #taskSearch{flex:1 1 0;width:0}
+#filterButton{white-space:normal;line-height:1.25;height:auto;padding-block:9px}
+#filterPopover:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#filterPopover button{min-height:44px;padding-inline:5px;height:auto}
+#alertPanel select{min-width:0;max-width:100%;width:100%;font-size:16px}
+#alertSample{border-radius:16px;background:var(--surface-soft);padding:14px;display:grid;gap:5px;line-height:1.35;margin:12px 0}
+#alertSample small{color:var(--accent)}
+#alertSample span{font-size:14px;color:var(--muted)}
+@media(min-width:420px){#taskForm .two-col{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}}
+@media(max-width:359px){#allTaskList .task-row{gap:7px;padding-inline:10px 4px}}
+@media(pointer:coarse){
+ html[data-theme=dark] :is(.topbar,.tabbar){backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--bg)!important}
+ #tasksView .task-row{animation:none}
+}
+#alertSample span{white-space:pre-line;overflow-wrap:anywhere}
+
+/* A linked class can contain several long tokens, room numbers and a time range. */
+#taskSheetBackdrop .sheet,#taskForm{box-sizing:border-box;width:100%;min-width:0;max-width:100%}
+#taskForm #taskLinkedClassContext{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+#taskForm #taskLinkedClassText{line-height:1.45;overflow-wrap:anywhere;white-space:normal;font-size:14px}
+#taskForm #unlinkTaskClassBtn{padding:8px 4px;min-height:44px}
+#taskForm input:is([type=date],[type=time]){display:block;-webkit-appearance:none;appearance:none;min-inline-size:0;inline-size:100%;padding-inline:12px}
+#taskForm input::-webkit-datetime-edit{min-width:0;padding:0}
+#taskForm textarea{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:359px){
+ #taskForm #taskLinkedClassContext{grid-template-columns:minmax(0,1fr);gap:0}
+ #taskForm #unlinkTaskClassBtn{justify-self:end}
+}
+#tasksView #allTaskList .empty-card{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:6px;border:1px solid var(--line);border-radius:18px;
+  padding:18px;line-height:1.4;background:var(--surface);color:var(--muted);overflow-wrap:anywhere;font-size:14px
+}
+#tasksView #allTaskList .empty-card strong{font-size:16px;margin:0;color:var(--text)}
+#tasksView #allTaskList .empty-card span{margin:0;font-size:14px}
+#weekStrip{grid-template-columns:repeat(7,minmax(0,1fr))}
+#weekStrip .week-day{min-width:0;box-sizing:border-box;overflow:hidden;padding:8px 0 11px}
+#weekStrip .week-day .load-mini{width:60%;max-width:28px;height:3px;margin:6px auto 0;background:#394648;border-radius:4px}
+#weekStrip .week-day .load-mini span{background:var(--blue)}
+#weekStrip .week-day.active .load-mini{background:#0002}
+#weekStrip .week-day.active .load-mini span{background:#53351e}
+#weekStrip .week-day:not(.has-task) .load-mini{visibility:hidden}
+#tasksView #filterPopover button{font-size:14px}

@@ -16,5 +16,5 @@ assert.equal(html.includes('calendarFeedUrlInput'), false);
 assert.equal(html.includes('universitySetupBackdrop'), false);
 assert.equal(sw.includes('data/schedules/manifest.json'), false);
 assert.equal(sw.includes('rea-15-14d-gg04'), false);
-assert.ok(sw.includes('tavrimo-v17.0.1-'));
+assert.ok(sw.includes('tavrimo-v17.0.2-'));
 console.log('Planner isolation and local calendar checks passed.');

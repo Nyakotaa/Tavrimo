@@ -1,4 +1,4 @@
-name: Tavrimo 17.0.1 CI
+name: Tavrimo 17.0.2 CI
 
 on:
   pull_request:
@@ -22,13 +22,13 @@ jobs:
       - run: node --check campus.js && node --test sync-service/campus.test.mjs
       - name: Run Tavrimo regression suite
         run: npm test
-      - name: Package complete 17.0.1 source archive
-        run: git archive --format=zip --prefix=Tavrimo_17.0.1/ HEAD -o Tavrimo_17.0.1_Source.zip
+      - name: Package complete 17.0.2 source archive
+        run: git archive --format=zip --prefix=Tavrimo_17.0.2/ HEAD -o Tavrimo_17.0.2_Source.zip
       - name: Upload source archive
         uses: actions/upload-artifact@v4
         with:
-          name: Tavrimo_17.0.1_Source
-          path: Tavrimo_17.0.1_Source.zip
+          name: Tavrimo_17.0.2_Source
+          path: Tavrimo_17.0.2_Source.zip
           if-no-files-found: error
           retention-days: 30
   mobile-ui:
@@ -52,4 +52,26 @@ jobs:
         if: always()
         with:
           name: mobile-screens
+          path: screens/
+  webkit-task:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci && npm run cloud:build && npm install --no-save --ignore-scripts playwright-core@1.55.1
+      - run: ./node_modules/.bin/playwright-core install --with-deps webkit
+      - run: |
+          python3 -m http.server 8123 --bind 127.0.0.1 &
+          node tools/webkit-task.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: webkit-screens
           path: screens/
