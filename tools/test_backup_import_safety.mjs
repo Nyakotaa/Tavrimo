@@ -41,3 +41,8 @@ assert.match(warning, /Задачи: 1 → 0/);
 assert.match(warning, /все устройства/);
 assert.doesNotMatch(api.backupPreview(empty, parsed, false), /все устройства/);
 assert.match(api.backupPreview({...parsed,externalCalendars:[{campus:{}}]},empty,false), /группу заново/);
+const todayTask={title:'Прочитать отчёт',category:'Учёба',scheduledDate:'2026-12-15',done:false};
+assert.ok(api.taskMatches(todayTask,'учеба отчет','today','2026-12-15'));
+assert.equal(api.taskMatches(todayTask,'','today','2026-12-16'),false);
+assert.equal(api.taskMatches({...todayTask,done:true},'','today','2026-12-15'),false);
+assert.ok(api.taskMatches({...todayTask,deadline:'2026-12-16'},'','today','2026-12-16'));

@@ -319,3 +319,32 @@ html[data-landscape=off] #dailyPulse{border-radius:18px;background:var(--surface
 #updatesDialog button:disabled{opacity:.6}
 @media(min-width:650px){#updatesDialog{margin:auto;border-radius:26px}}
 @media(prefers-reduced-motion:no-preference){#updatesDialog[open]{animation:arrive .22s ease-out}}
+
+/* Tavrimo 17 */
+#focusDock,#captureTask{display:flex;align-items:center;gap:10px;margin:0 0 16px;padding:8px;background:var(--surface);border-radius:19px;border:1px solid var(--line)}
+#focusDetails{flex:1;min-width:0;display:flex;align-items:center;gap:10px;text-align:left;background:none;border:0;color:var(--text);padding:3px 4px;min-height:44px}
+#focusDetails svg{width:26px;flex:none;stroke:var(--success);fill:none;stroke-width:1.75;stroke-linecap:round}
+#focusDetails span{min-width:0}
+#focusDetails b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+#focusDetails small{display:block;color:var(--success);font-variant-numeric:tabular-nums;margin-top:3px;font-size:13px}
+#dockToggle,#captureTask button{background:var(--accent);border:0;border-radius:14px;color:#152122;min-width:44px;min-height:44px;font-weight:650;font-size:14px;padding:0 14px}
+#captureTask button{font-size:25px;padding:0}
+#captureTask input{min-width:0;flex:1;border:0;padding:10px 6px;font-size:16px;background:none;color:var(--text)}
+#captureTask:focus-within{border-color:var(--accent)}
+#taskLens{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 16px}
+#taskLens button{border:0;border-radius:22px;padding:9px 13px;background:var(--surface-soft);color:var(--text);font-size:13px;min-height:40px}
+#taskLens [aria-pressed=true]{color:#102524;background:var(--success)}
+#taskLens #clearLens{color:var(--accent);background:none;padding-inline:5px}
+#moreUpdates[data-new]{box-shadow:inset 3px 0 var(--success)}
+.tab[data-view=more]{position:relative}
+#updateDot{position:absolute;top:6px;left:calc(50% + 10px);width:8px;height:8px;border-radius:8px;background:var(--success)}
+#tasksView .search-row{display:flex;gap:8px;align-items:center}
+#tasksView .search-field{min-width:0;flex:1}
+#taskSearch{width:100%;min-width:0}
+#filterButton{max-width:45%;overflow-wrap:anywhere;min-height:44px}
+#todayView .next-class-copy{min-width:0;overflow-wrap:anywhere}
+@supports (-webkit-touch-callout:none){body input:not([type=checkbox]),body textarea,body select{font-size:16px!important}}
+@media(prefers-reduced-motion:no-preference){
+  :is(#dockToggle,#captureTask button,#taskLens button,#taskCounts button){transition:transform .16s ease,background-color .2s ease}
+  :is(#dockToggle,#captureTask button,#taskLens button,#taskCounts button):active{transform:scale(.96)}
+}

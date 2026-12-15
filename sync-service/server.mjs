@@ -17,7 +17,7 @@ setInterval(async ()=>{
   finally { refreshing = false; }
 },60000).unref();
 
-app.get('/api/rea/health',(_req,res)=>res.json({ok:true,version:16.0}));
+app.get('/api/rea/health',(_req,res)=>res.json({ok:true,version:17.0}));
 app.use('/api', (req,res,next)=>{
   res.set({'Access-Control-Allow-Origin':'*','Cache-Control':'no-store'});
   const n = (hits.get(req.ip)||0)+1;

@@ -1,14 +1,15 @@
 {
   "name": "tavrimo",
   "private": true,
-  "version": "16.0.0",
+  "version": "17.0.0",
   "scripts": {
     "signing:setup": "node tools/setup-signing.mjs",
     "build": "node tools/mobile-build.mjs",
     "test": "node tools/run_regression.mjs && node --test sync-service/campus.test.mjs accounts/merge.test.mjs tools/updates/version.test.mjs tools/updates/center.test.mjs",
     "sync": "npm run build && cap sync",
     "android:prepare": "npm run build && node tools/android.mjs",
-    "cloud:build": "node tools/cloud-build.mjs"
+    "cloud:build": "node tools/cloud-build.mjs",
+    "ios:prepare": "npm run build && node tools/ios.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.7.1",

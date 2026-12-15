@@ -18,3 +18,4 @@ www/
 *.pem
 *.pk8
 .env
+/ios/

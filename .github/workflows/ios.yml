@@ -1,0 +1,45 @@
+name: Tavrimo iOS
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['VERSION', 'tools/ios/**', 'tools/ios.mjs', '.github/workflows/ios.yml']
+permissions:
+  contents: read
+jobs:
+  device:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci && npm test && npm run ios:prepare
+      - name: Compile for physical iPhone
+        run: |
+          set -eo pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO build
+      - name: Verify and package IPA for local signing
+        run: |
+          set -euo pipefail
+          mkdir Payload
+          ditto build/ios/Build/Products/Release-iphoneos/App.app Payload/App.app
+          app=Payload/App.app
+          test "$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")" = "$(cat VERSION)"
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = app.tavrimo.planner
+          xcrun lipo -verify_arch arm64 "$app/App"
+          for name in app.js native.js cloud-bundle.js index.html campus.js updates.js mobile.css; do cmp "www/$name" "$app/public/$name"; done
+          test -f "$app/Assets.car"
+          ditto -c -k --keepParent --norsrc Payload "Tavrimo-Mobile-$(cat VERSION).ipa"
+          shasum -a 256 *.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tavrimo-iOS-local-signing
+          path: '*.ipa'
+          if-no-files-found: error
