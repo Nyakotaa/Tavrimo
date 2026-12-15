@@ -1381,7 +1381,7 @@
 
   function renderHomeUniversityEvent(event) {
     const meta = [event.calendarId==='campus' ? event.type : event.calendarKind === 'external' ? event.calendarName : event.type, event.teacher, event.room].filter(Boolean).join(' · ');
-    return `<div class="home-schedule-row university" data-home-uni="${escapeHtml(event.id)}"><button class="home-schedule-main" data-open-uni-event="${escapeHtml(event.id)}" type="button"><span class="home-time"><strong>${event.allDay ? 'Весь день' : escapeHtml(event.start)}</strong><small>${event.allDay ? '' : escapeHtml(event.end)}</small></span><span class="home-schedule-copy"><strong>${escapeHtml(event.subject)}</strong><small>${escapeHtml(meta || 'Событие')}</small></span><span class="home-chevron">›</span></button><button class="home-schedule-add" data-add-task-uni="${escapeHtml(event.id)}" type="button" aria-label="Добавить задачу к событию">＋</button></div>`;
+    return `<div class="home-schedule-row university" data-home-uni="${escapeHtml(event.id)}"><button class="home-schedule-main" data-open-uni-event="${escapeHtml(event.id)}" type="button"><span class="home-time"><strong>${event.allDay ? 'Весь день' : escapeHtml(event.start)}</strong><small>${event.allDay ? '' : escapeHtml(event.end)}</small></span><span class="home-schedule-copy"><strong>${escapeHtml(event.subject)}</strong><small>${escapeHtml(meta || 'Событие')}</small></span><span class="home-chevron">›</span></button><button class="home-schedule-add" data-add-task-uni="${escapeHtml(event.id)}" type="button" aria-label="Добавить задачу к событию">+</button></div>`;
   }
 
   function renderHomeTask(task) {
@@ -2050,9 +2050,13 @@
     $('#todayDateChip').addEventListener('click', () => { $('#datePickerInput').value = dateKey(currentDate); openModal('dateSheetBackdrop'); });
     $('#closeDateSheet').addEventListener('click', () => closeModal('dateSheetBackdrop'));
     $('#datePickerInput').addEventListener('change', (event) => { updateDateFromInput(event.target.value); closeModal('dateSheetBackdrop'); });
-    $('#datePrev').addEventListener('click', () => { currentDate = addDays(currentDate, -1); $('#datePickerInput').value = dateKey(currentDate); renderAll(); });
-    $('#dateNext').addEventListener('click', () => { currentDate = addDays(currentDate, 1); $('#datePickerInput').value = dateKey(currentDate); renderAll(); });
-    $('#dateTodayBtn').addEventListener('click', () => { currentDate = startOfDay(new Date()); $('#datePickerInput').value = dateKey(currentDate); renderAll(); closeModal('dateSheetBackdrop'); });
+    const setPickerDate = key => {
+      $('#datePickerInput').value = key;
+      updateDateFromInput(key);
+    };
+    $('#datePrev').addEventListener('click', () => setPickerDate(dateKey(addDays(currentDate, -1))));
+    $('#dateNext').addEventListener('click', () => setPickerDate(dateKey(addDays(currentDate, 1))));
+    $('#dateTodayBtn').addEventListener('click', () => { setPickerDate(todayKey()); closeModal('dateSheetBackdrop'); });
 
     $('#clearTaskScheduleBtn').onclick = () => { if (!editingId) return; clearTaskSchedule(editingId); closeModal('taskSheetBackdrop'); showToast('Время снято. Задача снова во входящих.'); };
     $('#calendarToday').addEventListener('click', () => updateDateFromInput(todayKey()));
@@ -2430,7 +2434,7 @@
     if (!isWorkingDay(currentDate)||key<todayKey()||(source && !source.known[key])) return;
     for (let t=workStart;t+30<=workEnd;t+=15) {
       if (validateManualSlot({},key,hm(t),30)) continue;
-      free.textContent='＋  Задача в окно  '+hm(t)+'–'+hm(t+30);
+      free.textContent='+  Задача в окно  '+hm(t)+'–'+hm(t+30);
       free.hidden=false;
       free.onclick=()=>openTaskSheet(null,{scheduledDate:key,scheduledStart:hm(t),duration:30});
       break;

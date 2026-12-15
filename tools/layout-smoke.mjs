@@ -45,6 +45,17 @@ try {
     };
     const close=async sel=>{await p.click(sel);await p.waitForTimeout(280);};
     await shot('home');
+    assert.equal(await p.locator('.home-schedule-add').first().textContent(),'+');
+    await p.evaluate(()=>{
+      document.querySelector('#dayRail [data-date="2026-12-15"]').click();
+      document.querySelector('.tab[data-view=calendar]').click();
+    });
+    assert.equal(await p.locator('#weekStrip .active').getAttribute('data-day'),'2026-12-15');
+    await p.evaluate(()=>{
+      document.querySelector('#weekStrip [data-day="2026-12-14"]').click();
+      document.querySelector('.tab[data-view=today]').click();
+    });
+    assert.equal(await p.locator('#dayRail [aria-pressed=true]').getAttribute('data-date'),'2026-12-14');
     await shot('event','.home-schedule-main');await close('#closeUniversityEvent');
     await shot('week','.tab[data-view=calendar]');
     await shot('list','#showWholeWeek');
