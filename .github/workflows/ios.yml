@@ -2,7 +2,7 @@ name: Tavrimo iOS
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/tavrimo-17-ios]
+    branches: [main, feature/tavrimo-17-0-1-motion]
     paths: ['VERSION', 'app.js', 'index.html', 'updates.js', 'campus.js', 'mobile.css', 'tools/native.mjs', 'tools/ios/**', 'tools/ios.mjs', '.github/workflows/ios.yml']
 permissions:
   contents: read

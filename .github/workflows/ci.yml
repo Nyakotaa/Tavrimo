@@ -1,4 +1,4 @@
-name: Tavrimo 17.0.0 CI
+name: Tavrimo 17.0.1 CI
 
 on:
   pull_request:
@@ -22,13 +22,13 @@ jobs:
       - run: node --check campus.js && node --test sync-service/campus.test.mjs
       - name: Run Tavrimo regression suite
         run: npm test
-      - name: Package complete 17.0.0 source archive
-        run: git archive --format=zip --prefix=Tavrimo_17.0.0/ HEAD -o Tavrimo_17.0.0_Source.zip
+      - name: Package complete 17.0.1 source archive
+        run: git archive --format=zip --prefix=Tavrimo_17.0.1/ HEAD -o Tavrimo_17.0.1_Source.zip
       - name: Upload source archive
         uses: actions/upload-artifact@v4
         with:
-          name: Tavrimo_17.0.0_Source
-          path: Tavrimo_17.0.0_Source.zip
+          name: Tavrimo_17.0.1_Source
+          path: Tavrimo_17.0.1_Source.zip
           if-no-files-found: error
           retention-days: 30
   mobile-ui:
@@ -47,6 +47,7 @@ jobs:
       - run: |
           python3 -m http.server 8123 --bind 127.0.0.1 &
           CHROME="$(which google-chrome)" node tools/mobile-smoke.mjs
+          CHROME="$(which google-chrome)" node tools/layout-smoke.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

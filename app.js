@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '17.0.0';
+  const APP_VERSION = '17.0.1';
   const SCHEMA_VERSION = 17;
   const STORAGE_KEY = 'tavrimo-planner-v17';
   const LEGACY_KEYS = [
@@ -541,7 +541,7 @@
     const list = Array.isArray(rawCalendars) ? rawCalendars.slice(0, 20) : [];
     return list.map((raw, index) => {
       const provider = ['google', 'outlook', 'apple', 'ics', 'other'].includes(raw?.provider) ? raw.provider : 'ics';
-      // All imported sources are local snapshots in 17.0.0.
+      // All imported sources are local snapshots in 17.0.1.
       const sourceType = 'file';
       const feedUrl = '';
       const id = String(raw?.id || `calendar-${index + 1}`).trim().slice(0, 100) || `calendar-${index + 1}`;
@@ -962,7 +962,22 @@
     document.documentElement.dataset.landscape=data.settings.landscape?'on':'off';
   }
 
+  const staleViews = new Set();
+  function refreshView(name) {
+    if(name==='today') { renderToday(); updateFocusUI(); }
+    else if(name==='calendar') renderCalendar();
+    else if(name==='tasks') renderTasks();
+    staleViews.delete(name);
+  }
+  function invalidateViews(...names) {
+    for(const name of names) {
+      if(name===currentView && !drag) refreshView(name);
+      else staleViews.add(name);
+    }
+  }
+
   function renderAll() {
+    staleViews.clear();
     applyTheme(); renderChrome(); renderToday(); renderCalendar(); renderCalendarMode(); renderTasks(); renderProfile(); renderSettings();
     populateFocusTasks(); updateAppVersion(); updateManualHint(); updateFocusUI();
   }
@@ -1366,7 +1381,7 @@
 
   function renderHomeUniversityEvent(event) {
     const meta = [event.calendarId==='campus' ? event.type : event.calendarKind === 'external' ? event.calendarName : event.type, event.teacher, event.room].filter(Boolean).join(' · ');
-    return `<div class="home-schedule-row university" data-home-uni="${escapeHtml(event.id)}"><button class="home-schedule-main" data-open-uni-event="${escapeHtml(event.id)}" type="button"><span class="home-time"><strong>${event.allDay ? 'Весь день' : escapeHtml(event.start)}</strong><small>${event.allDay ? '' : escapeHtml(event.end)}</small></span><span class="home-schedule-copy"><strong>${escapeHtml(event.subject)}</strong><small>${escapeHtml(meta || 'Событие')}</small></span><span class="home-chevron">›</span></button><button class="home-schedule-add" data-add-task-uni="${escapeHtml(event.id)}" type="button" aria-label="Добавить задачу к событию">＋</button></div>`;
+    return `<div class="home-schedule-row university" data-home-uni="${escapeHtml(event.id)}"><button class="home-schedule-main" data-open-uni-event="${escapeHtml(event.id)}" type="button"><span class="home-time"><strong>${event.allDay ? 'Весь день' : escapeHtml(event.start)}</strong><small>${event.allDay ? '' : escapeHtml(event.end)}</small></span><span class="home-schedule-copy"><strong>${escapeHtml(event.subject)}</strong><small>${escapeHtml(meta || 'Событие')}</small></span><span class="home-chevron">›</span></button><button class="home-schedule-add" data-add-task-uni="${escapeHtml(event.id)}" type="button" aria-label="Добавить задачу к событию">+</button></div>`;
   }
 
   function renderHomeTask(task) {
@@ -1571,7 +1586,11 @@
     const modal = $(`#${id}`); if (!modal) return;
     if (modalCloseTimers.has(id)) { clearTimeout(modalCloseTimers.get(id)); modalCloseTimers.delete(id); }
     modal.hidden = false;
-    requestAnimationFrame(() => modal.classList.add('open'));
+    const sheet=modal.querySelector('.sheet');
+    if(sheet)sheet.scrollTop=0;
+    requestAnimationFrame(() => {
+      if(!modal.hidden && !modalCloseTimers.has(id)) modal.classList.add('open');
+    });
     document.body.classList.add('modal-open');
   }
 
@@ -1582,7 +1601,7 @@
     modalCloseTimers.set(id, setTimeout(() => {
       modal.hidden = true; modalCloseTimers.delete(id);
       if (!$$('.modal-backdrop.open').length) document.body.classList.remove('modal-open');
-    }, 220));
+    }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 210));
   }
 
   function closeAllModals() {
@@ -1608,7 +1627,8 @@
     $('#taskLinkedClassContext')?.classList.toggle('hidden', !linkedClass);
     if (linkedClass) $('#taskLinkedClassText').textContent = `${linkedClass.subject} · ${linkedClass.start}–${linkedClass.end}${linkedClass.room ? ` · ${linkedClass.room}` : ''}`;
     const today = todayKey(); $('#taskDeadline').min = today; $('#taskScheduleDate').min = today;
-    updateManualHint(); openModal('taskSheetBackdrop'); setTimeout(() => $('#taskTitle').focus(), 100);
+    updateManualHint(); openModal('taskSheetBackdrop');
+    if(!task && matchMedia('(pointer: fine)').matches) $('#taskTitle').focus({preventScroll:true});
   }
 
   function updateManualHint() {
@@ -1639,16 +1659,29 @@
 
   function focusBaseSeconds() { return Math.max(1, Number(focusPlannedMinutes || data.settings.focusLength) || 25) * 60; }
   function tickFocusTimer() {
+    clearTimeout(focusTimer);
+    focusTimer=null;
     if (!focusRunning || !focusEndAt) return;
-    focusRemaining = Math.max(0, Math.ceil((focusEndAt - Date.now()) / 1000));
-    updateFocusUI();
-    if (focusRemaining <= 0) finishFocusSession();
+    const left=focusEndAt-Date.now();
+    const seconds=Math.max(0,Math.ceil(left/1000));
+    if(!seconds){finishFocusSession();return;}
+    if(seconds!==focusRemaining){
+      focusRemaining=seconds;
+      const label=timerLabel(seconds);
+      $('#timerText').textContent=label;
+      $('#dockCaption').textContent='Фокус · '+label;
+      $('#timerRing').style.setProperty('--timer-pct', (1-seconds/focusBaseSeconds())*360+'deg');
+    }
+    if(!document.hidden) focusTimer=setTimeout(tickFocusTimer,Math.max(16,left-(seconds-1)*1000));
+  }
+  function timerLabel(seconds) {
+    return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
   }
   function updateFocusUI() {
     const length = Math.max(1, focusBaseSeconds());
     const pct = Math.max(0, Math.min(1, 1 - focusRemaining / length));
     const seconds = Math.max(0, focusRemaining);
-    $('#timerText').textContent = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+    $('#timerText').textContent = timerLabel(seconds);
     $('#timerRing').style.setProperty('--timer-pct', `${pct * 360}deg`);
     const paused=!focusRunning && !!focusSessionDate;
     const selected=focusTaskId && byId(focusTaskId);
@@ -1664,7 +1697,7 @@
   }
 
   function resetFocusTimer() {
-    clearInterval(focusTimer); focusTimer = null; focusRunning = false; focusEndAt = null; focusSessionDate = null;
+    clearTimeout(focusTimer); focusTimer = null; focusRunning = false; focusEndAt = null; focusSessionDate = null;
     campus?.schedule();
     focusPlannedMinutes = Number(data.settings.focusLength) || 25; focusRemaining = focusBaseSeconds();
     focusTaskId = $('#focusTaskSelect')?.value || null; updateFocusUI();
@@ -1676,18 +1709,18 @@
     if (focusRunning) {
       tickFocusTimer();
       if (!focusRunning) return;
-      clearInterval(focusTimer); focusTimer = null; focusRunning = false; focusEndAt = null; campus?.schedule(); updateFocusUI(); showToast('Фокус на паузе.');
+      clearTimeout(focusTimer); focusTimer = null; focusRunning = false; focusEndAt = null; campus?.schedule(); updateFocusUI(); showToast('Фокус на паузе.');
       return;
     }
     focusTaskId = focusTaskId || selectId; focusPlannedMinutes = focusPlannedMinutes || Number(data.settings.focusLength) || 25;
     if (focusRemaining <= 0 || focusRemaining > focusBaseSeconds()) focusRemaining = focusBaseSeconds();
     focusRunning = true; focusSessionDate = focusSessionDate || todayKey(); focusEndAt = Date.now() + focusRemaining * 1000; campus?.schedule();
-    clearInterval(focusTimer); focusTimer = setInterval(tickFocusTimer, 250); tickFocusTimer(); updateFocusUI();
+    updateFocusUI(); tickFocusTimer();
   }
 
   function finishFocusSession() {
     if (!focusRunning && focusRemaining > 0) return;
-    clearInterval(focusTimer); focusTimer = null; focusRunning = false; focusEndAt = null;
+    clearTimeout(focusTimer); focusTimer = null; focusRunning = false; focusEndAt = null;
     const taskId = focusTaskId || $('#focusTaskSelect').value || null;
     const task = taskId ? byId(taskId) : null;
     const minutes = Math.max(1, Number(focusPlannedMinutes || data.settings.focusLength));
@@ -1954,14 +1987,23 @@
 
   function switchView(view, options = {}) {
     if (!['today', 'calendar', 'tasks', 'more', 'profile'].includes(view)) return;
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches; currentView = view;
-    const update = () => renderAll(); if (!reduce && document.startViewTransition) document.startViewTransition(update); else update();
-    window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+    const changed = currentView !== view;
+    currentView = view;
+    if(staleViews.has(view)) refreshView(view);
+    if(changed) renderChrome();
+    if(!options.onboarding) window.scrollTo({top:0,behavior:'instant'});
   }
 
   function updateDateFromInput(value) {
     if (!isValidDateKey(value)) { showToast('Выбери существующую дату.'); return; }
-    currentDate = startOfDay(dateFromKey(value)); renderAll();
+    const before = dateKey(currentDate);
+    currentDate = startOfDay(dateFromKey(value));
+    invalidateViews('today','calendar');
+    if(before!==value && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+      const panel = currentView==='today' ? $('#todayScheduleTimeline') : $(moving?'#moveContents':weekList?'#wholeWeek':'#calendarAgenda');
+      panel?.animate?.([{opacity:.55,transform:'translateX('+(before<value?9:-9)+'px)'},{opacity:1,transform:'none'}],
+        {duration:185,easing:'cubic-bezier(.2,.7,.2,1)'});
+    }
   }
 
   function repairAndPersist() {
@@ -2008,20 +2050,24 @@
     $('#todayDateChip').addEventListener('click', () => { $('#datePickerInput').value = dateKey(currentDate); openModal('dateSheetBackdrop'); });
     $('#closeDateSheet').addEventListener('click', () => closeModal('dateSheetBackdrop'));
     $('#datePickerInput').addEventListener('change', (event) => { updateDateFromInput(event.target.value); closeModal('dateSheetBackdrop'); });
-    $('#datePrev').addEventListener('click', () => { currentDate = addDays(currentDate, -1); $('#datePickerInput').value = dateKey(currentDate); renderAll(); });
-    $('#dateNext').addEventListener('click', () => { currentDate = addDays(currentDate, 1); $('#datePickerInput').value = dateKey(currentDate); renderAll(); });
-    $('#dateTodayBtn').addEventListener('click', () => { currentDate = startOfDay(new Date()); $('#datePickerInput').value = dateKey(currentDate); renderAll(); closeModal('dateSheetBackdrop'); });
+    const setPickerDate = key => {
+      $('#datePickerInput').value = key;
+      updateDateFromInput(key);
+    };
+    $('#datePrev').addEventListener('click', () => setPickerDate(dateKey(addDays(currentDate, -1))));
+    $('#dateNext').addEventListener('click', () => setPickerDate(dateKey(addDays(currentDate, 1))));
+    $('#dateTodayBtn').addEventListener('click', () => { setPickerDate(todayKey()); closeModal('dateSheetBackdrop'); });
 
     $('#clearTaskScheduleBtn').onclick = () => { if (!editingId) return; clearTaskSchedule(editingId); closeModal('taskSheetBackdrop'); showToast('Время снято. Задача снова во входящих.'); };
-    $('#calendarToday').addEventListener('click', () => { currentDate = startOfDay(new Date()); renderAll(); });
-    $('#calendarPrevWeek').addEventListener('click', () => { currentDate = addDays(currentDate, -7); renderAll(); });
-    $('#calendarNextWeek').addEventListener('click', () => { currentDate = addDays(currentDate, 7); renderAll(); });
+    $('#calendarToday').addEventListener('click', () => updateDateFromInput(todayKey()));
+    $('#calendarPrevWeek').addEventListener('click', () => updateDateFromInput(dateKey(addDays(currentDate,-7))));
+    $('#calendarNextWeek').addEventListener('click', () => updateDateFromInput(dateKey(addDays(currentDate,7))));
     $$('.tab[data-view]').forEach((button) => button.addEventListener('click', () => switchView(button.dataset.view)));
     $('#todayScheduleTimeline').addEventListener('click', handleDelegatedActions); $('#todayInbox').addEventListener('click', handleDelegatedActions);
     $('#calendarAgenda').addEventListener('click', handleDelegatedActions); $('#allTaskList').addEventListener('click', handleDelegatedActions);
     $('#closeUniversityEvent').onclick = () => closeModal('universityEventBackdrop');
     $('#addTaskFromUniversityEventBtn').onclick = () => { if (selectedUniversityEventId) addTaskFromUniversityEvent(selectedUniversityEventId); };
-    $('#weekStrip').addEventListener('click', (event) => { const button = event.target.closest('[data-day]'); if (!button) return; weekList=false; currentDate = startOfDay(dateFromKey(button.dataset.day)); renderAll(); });
+    $('#weekStrip').addEventListener('click', (event) => { const button = event.target.closest('[data-day]'); if (!button) return; weekList=false; updateDateFromInput(button.dataset.day); });
     $('#focusDetails').onclick=openFocusSheet;
     $('#dockToggle').onclick=toggleFocusTimer;
     $('#captureTask').onsubmit=e=>{
@@ -2039,7 +2085,11 @@
       const key=e.target.closest('[data-quick]')?.dataset.quick;
       if(key){activeFilter=activeFilter===key?'all':key;renderTasks();}
     };
-    $('#taskSearch').addEventListener('input', renderTasks); $('#filterButton').addEventListener('click', () => { const popover = $('#filterPopover'); popover.hidden = !popover.hidden; });
+    let searchFrame;
+    $('#taskSearch').addEventListener('input', () => {
+      cancelAnimationFrame(searchFrame);
+      searchFrame=requestAnimationFrame(renderTasks);
+    }); $('#filterButton').addEventListener('click', () => { const popover = $('#filterPopover'); popover.hidden = !popover.hidden; });
     $('#filterPopover').addEventListener('click', (event) => { const button = event.target.closest('[data-filter]'); if (!button) return; activeFilter = button.dataset.filter; $('#filterPopover').hidden = true; renderTasks(); });
 
     $('#closeTaskSheet').onclick = () => closeModal('taskSheetBackdrop'); $('#cancelTask').onclick = () => closeModal('taskSheetBackdrop');
@@ -2060,8 +2110,8 @@
       if (action.id === 'onboardingNext') nextOnboarding();
     });
     $('#onboardingHelpBtn')?.addEventListener('click', () => { closeModal('settingsSheetBackdrop'); startOnboarding(true); });
-    window.addEventListener('resize', () => refreshOnboardingTarget(), { passive: true });
-    window.addEventListener('scroll', () => refreshOnboardingTarget(), { passive: true });
+    window.addEventListener('resize', () => refreshOnboardingTarget(true), { passive: true });
+    window.addEventListener('scroll', () => refreshOnboardingTarget(true), { passive: true });
 
 
     $('#taskForm').addEventListener('submit', (event) => {
@@ -2140,6 +2190,7 @@
       moveId=task.id;moving=true;weekList=false;
       $('#scheduleQuery').value='';
       currentDate=task.scheduledDate && task.scheduledDate>=todayKey()?dateFromKey(task.scheduledDate):startOfDay(new Date());
+      staleViews.add('calendar');staleViews.add('today');
       switchView('calendar');return;
     }
     const add=event.target.closest('[data-add-task-uni]');
@@ -2157,7 +2208,7 @@
 
   function finishOnboarding(save = true) {
     onboardingOpen = false;
-    if (onboardingTimer) { clearTimeout(onboardingTimer); onboardingTimer = null; }
+    if (onboardingTimer) { cancelAnimationFrame(onboardingTimer); onboardingTimer = null; }
     const layer = $('#onboarding');
     if (!layer) return;
     layer.classList.remove('open');
@@ -2185,7 +2236,7 @@
     card.style.left = `${left}px`; card.style.top = `${top}px`;
   }
 
-  function refreshOnboardingTarget() {
+  function refreshOnboardingTarget(reposition=false) {
     if (!onboardingOpen) return;
     const step = currentOnboardingStep();
     const target = step ? $(step.target) : null;
@@ -2194,7 +2245,10 @@
     if (!target || !spotlight || !card) { finishOnboarding(); return; }
 
     if (step.view && currentView !== step.view) switchView(step.view, { onboarding: true });
+    if(onboardingTimer)cancelAnimationFrame(onboardingTimer);
     const position = () => {
+      onboardingTimer=null;
+      if(!onboardingOpen || step!==currentOnboardingStep())return;
       const rect = target.getBoundingClientRect();
       const pad = target.id === 'tabAdd' ? 7 : 6;
       spotlight.style.left = `${Math.max(6, rect.left - pad)}px`;
@@ -2202,6 +2256,8 @@
       spotlight.style.width = `${Math.min(window.innerWidth - 12, rect.width + pad * 2)}px`;
       spotlight.style.height = `${Math.min(window.innerHeight - 12, rect.height + pad * 2)}px`;
       spotlight.dataset.step = String(onboardingStep + 1);
+      if(reposition && card.dataset.step===String(onboardingStep)){onboardingPositionCard(rect);return;}
+      card.dataset.step=String(onboardingStep);
       card.innerHTML = `
         <div class="onboarding-head"><span class="onboarding-icon">${step.icon}</span><div><span class="onboarding-step-label">Шаг ${onboardingStep + 1} из ${ONBOARDING_STEPS.length}</span><h3>${escapeHtml(step.title)}</h3></div></div>
         <p>${escapeHtml(step.text)}</p>
@@ -2212,8 +2268,8 @@
       $('#onboardingNext')?.focus({ preventScroll: true });
     };
 
-    target.scrollIntoView({ block: target.id === 'tabAdd' ? 'nearest' : 'center', inline: 'nearest', behavior: 'smooth' });
-    onboardingTimer = requestAnimationFrame(() => requestAnimationFrame(position));
+    if(!reposition)target.scrollIntoView({ block: target.id === 'tabAdd' ? 'nearest' : 'center', inline: 'nearest', behavior: 'instant' });
+    onboardingTimer = requestAnimationFrame(position);
   }
 
   function startOnboarding(force = false) {
@@ -2292,7 +2348,8 @@
     }
     data.externalCalendars=next;
     if (!saveData()) { data.externalCalendars=before; throw new Error('quota'); }
-    renderToday(); renderCalendar();
+    invalidateViews('today','calendar');
+    if(currentView!=='today')publishWidgets();
   }
   function applyWeek(group, week) {
     const old=campusCalendar();
@@ -2343,7 +2400,8 @@
       if (document.hidden || (previousDay===todayKey() && previousMinute===nowMinutes())) return;
       if (dateKey(currentDate)===previousDay && previousDay!==todayKey()) currentDate=startOfDay(new Date());
       previousDay=todayKey(); previousMinute=nowMinutes();
-      renderToday(); renderCalendar(); renderTasks(); updateFocusUI();
+      invalidateViews('today','calendar','tasks');
+      if(currentView!=='today') publishWidgets();
     }
     setInterval(refreshClock,30000);
     document.addEventListener('visibilitychange',refreshClock);
@@ -2376,7 +2434,7 @@
     if (!isWorkingDay(currentDate)||key<todayKey()||(source && !source.known[key])) return;
     for (let t=workStart;t+30<=workEnd;t+=15) {
       if (validateManualSlot({},key,hm(t),30)) continue;
-      free.textContent='＋  Задача в окно  '+hm(t)+'–'+hm(t+30);
+      free.textContent='+  Задача в окно  '+hm(t)+'–'+hm(t+30);
       free.hidden=false;
       free.onclick=()=>openTaskSheet(null,{scheduledDate:key,scheduledStart:hm(t),duration:30});
       break;
