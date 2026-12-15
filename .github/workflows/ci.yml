@@ -47,6 +47,7 @@ jobs:
       - run: |
           python3 -m http.server 8123 --bind 127.0.0.1 &
           CHROME="$(which google-chrome)" node tools/mobile-smoke.mjs
+          CHROME="$(which google-chrome)" node tools/layout-smoke.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
