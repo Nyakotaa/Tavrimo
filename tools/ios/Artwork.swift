@@ -1,21 +1,31 @@
-import AppKit
+import Foundation
+import CoreGraphics
+import ImageIO
+
 let folder = "ios/App/App/Assets.xcassets/"
-let cup = NSImage(contentsOfFile:"assets/branding/tavrimo-cup-mark.png")!
-func draw(_ size:Int, _ mark:CGFloat, _ path:String) throws {
-    let bitmap = NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:size,pixelsHigh:size,bitsPerSample:8,samplesPerPixel:3,hasAlpha:false,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0)!
-    let ctx = NSGraphicsContext(bitmapImageRep:bitmap)!
-    NSGraphicsContext.saveGraphicsState()
-    NSGraphicsContext.current = ctx
-    ctx.imageInterpolation = .none
-    NSColor(srgbRed:16/255,green:22/255,blue:24/255,alpha:1).setFill()
-    let side = CGFloat(size)
-    NSBezierPath(rect:NSRect(x:0,y:0,width:side,height:side)).fill()
-    let width = mark * cup.size.width / cup.size.height
-    cup.draw(in:NSRect(x:(side-width)/2,y:(side-mark)/2,width:width,height:mark))
-    NSGraphicsContext.restoreGraphicsState()
-    try bitmap.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:folder+path))
+let origin = URL(fileURLWithPath:"assets/branding/tavrimo-cup-mark.png") as CFURL
+guard let source = CGImageSourceCreateWithURL(origin,nil),
+      let cup = CGImageSourceCreateImageAtIndex(source,0,nil) else {
+    fatalError("Missing cup artwork")
 }
-try draw(1024,585,"AppIcon.appiconset/AppIcon-512@2x.png")
+func draw(_ size:Int, _ mark:CGFloat, _ path:String) {
+    let output = URL(fileURLWithPath:folder+path) as CFURL
+    guard let ctx = CGContext(data:nil,width:size,height:size,bitsPerComponent:8,bytesPerRow:4*size,
+            space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.noneSkipLast.rawValue),
+          let dest = CGImageDestinationCreateWithURL(output,"public.png" as CFString,1,nil) else {
+        fatalError("Cannot create artwork at "+path)
+    }
+    ctx.interpolationQuality = .none
+    ctx.setFillColor(red:16/255,green:22/255,blue:24/255,alpha:1)
+    let side = CGFloat(size)
+    ctx.fill(CGRect(x:0,y:0,width:side,height:side))
+    let width = mark * CGFloat(cup.width) / CGFloat(cup.height)
+    ctx.draw(cup,in:CGRect(x:(side-width)/2,y:(side-mark)/2,width:width,height:mark))
+    guard let image = ctx.makeImage() else { fatalError("Empty artwork") }
+    CGImageDestinationAddImage(dest,image,nil)
+    if !CGImageDestinationFinalize(dest) { fatalError("Could not save artwork") }
+}
+draw(1024,585,"AppIcon.appiconset/AppIcon-512@2x.png")
 for suffix in ["","-1","-2"] {
-    try draw(2732,300,"Splash.imageset/splash-2732x2732"+suffix+".png")
+    draw(2732,300,"Splash.imageset/splash-2732x2732"+suffix+".png")
 }
