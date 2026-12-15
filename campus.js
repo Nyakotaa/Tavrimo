@@ -1,3 +1,32 @@
+// One formatter for the lock screen, browser and preview. Stable across rescheduling.
+function reminderCopy(a, tone, time) {
+  const focus=a.kind==='focus', due=a.kind==='due', event=a.kind==='event';
+  const title=focus?'Фокус завершён':a.title;
+  const detail=focus?'Время для перерыва':time(a.at)+' · '+a.body;
+  if(tone==='plain')return {title,body:detail};
+  const phrases=focus?[
+    'Можно выдохнуть. Как насчёт воды и пары шагов?',
+    'Плечи вниз, взгляд в окно. Пять минут для себя?',
+    'Режим «ещё минутку» отменяется. Пора размяться!'
+  ]:due?[
+    'Финишная прямая! Проверим, всё ли на месте?',
+    'Последний штрих — и можно вычёркивать.',
+    'Дедлайн уже у двери. Что осталось доделать?'
+  ]:event?[
+    'Самое время сверить маршрут.',
+    'Пора переключиться. Всё нужное под рукой?',
+    'Я слежу за временем. С тебя — появиться вовремя.'
+  ]:[
+    'Пять минут на старт? Дальше решишь.',
+    'Давай с самого лёгкого. Какой первый шаг?',
+    'У этой задачи есть шанс стать галочкой сегодня.'
+  ];
+  let seed=Math.floor(a.at/60000);
+  for(const ch of String(a.id||title))seed=(seed*31+ch.codePointAt(0))>>>0;
+  const line=phrases[seed%phrases.length];
+  return {title,body:focus?line:detail+'\n'+line};
+}
+
 /* Network access is opt-in. The planner owns the data and commits one week at a time. */
 window.startCampus = function (planner) {
   const el = id => document.getElementById(id);
@@ -204,6 +233,14 @@ window.startCampus = function (planner) {
 
   const native=window.nativeAlerts;
   const filters=Array.from(document.querySelectorAll('#alertTypes input'));
+  const tone=el('alertTone'), toneKey='tavrimo-reminder-tone';
+  tone.value=localStorage.getItem(toneKey)==='plain'?'plain':'warm';
+  const copy=a=>reminderCopy(a,tone.value,time);
+  tone.onchange=()=>{
+    localStorage.setItem(toneKey,tone.value);
+    showPrefs();
+    schedule();
+  };
   const typesKey='tavrimo-alert-types';
   const saved=localStorage.getItem(typesKey);
   const enabled=kind=>filters.some(f=>f.value===kind && f.checked);
@@ -218,7 +255,7 @@ window.startCampus = function (planner) {
     const distinct=new Map();
     for(const a of planner.alerts()){
       if(!enabled(a.kind))continue;
-      const key=JSON.stringify([a.at,a.title]);
+      const key=JSON.stringify([a.kind,a.at,a.title]);
       const old=distinct.get(key);
       if(!old)distinct.set(key,{...a});
       else if(old.body!==a.body)old.body+=' / '+a.body;
@@ -230,8 +267,8 @@ window.startCampus = function (planner) {
     if (!native) return;
     clearTimeout(alarmTimer);
     alarmTimer=setTimeout(()=>{
-      const jobs=lead?reminders().map(a=>({...a,body:time(a.at)+' · '+a.body,at:a.at-lead*60000})):[];
-      if (lead && enabled("focus") && planner.focus()) jobs.push({title:'Фокус завершён',body:'Время для перерыва',at:planner.focus()});
+      const jobs=lead?reminders().map(a=>({...a,...copy(a),at:a.at-lead*60000})):[];
+      if (lead && enabled("focus") && planner.focus()) jobs.push({...copy({kind:'focus',at:planner.focus()}),at:planner.focus()});
       native.replace(jobs.sort((a,b)=>a.at-b.at)).catch(()=>planner.toast('Проверь разрешение на уведомления.'));
     },200);
   }
@@ -251,6 +288,20 @@ window.startCampus = function (planner) {
     }
     const minutes=lead || Number(el('lead').value);
     const upcoming=reminders().filter(a=>a.at-minutes*60000>Date.now()).slice(0,6);
+    const sample=el('alertSample');
+    const examples=[
+      {kind:'event',title:'Высшая математика',body:'Аудитория 409'},
+      {kind:'task',title:'Подготовить доклад',body:'Начало задачи'},
+      {kind:'due',title:'Сдать проект',body:'Срок сдачи'},
+      {kind:'focus'}
+    ];
+    const example=examples.find(a=>enabled(a.kind));
+    sample.hidden=!example;
+    if(example){
+      const message=upcoming.length?copy(upcoming[0]):reminderCopy({...example,at:0},tone.value,()=> '14:30');
+      sample.querySelector('strong').textContent=message.title;
+      sample.querySelector('span').textContent=message.body;
+    }
     el('alertList').replaceChildren(...upcoming.map(a=>{
       const p=document.createElement('p');
       const when=document.createElement('time'),title=document.createElement('strong');
@@ -262,6 +313,7 @@ window.startCampus = function (planner) {
   }
   async function notify(title,body,tag) {
     if ((tag==='focus'&&!enabled('focus')) || native || !lead || !supported || Notification.permission!=='granted') return;
+    if(tag==='focus')({title,body}=copy({kind:'focus',at:Date.now()}));
     try {
       const registration=await navigator.serviceWorker?.getRegistration();
       const options={body,tag,icon:'./assets/icons/icon-192.png'};
@@ -278,7 +330,8 @@ window.startCampus = function (planner) {
       if (delta<=0 || delta>lead*60000 || sent.has(tag)) continue;
       sent.add(tag);
       sessionStorage.setItem('sent-reminders',JSON.stringify([...sent].slice(-150)));
-      notify(a.title,time(a.at)+' · '+a.body,tag);
+      const message=copy(a);
+      notify(message.title,message.body,tag);
     }
   }
   el('bell').onclick=()=>{showPrefs(); open(true);};

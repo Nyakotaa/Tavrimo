@@ -2,6 +2,7 @@ import {Capacitor,registerPlugin} from '@capacitor/core';
 import {LocalNotifications as notifications} from '@capacitor/local-notifications';
 
 window.TAVRIMO_CONFIG={campusBase:CAMPUS_BASE};
+if(Capacitor.isNativePlatform())document.querySelector('meta[name="viewport"]')?.setAttribute("content","width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover");
 if (Capacitor.isNativePlatform()) {
   let queue=Promise.resolve();
   window.nativeAlerts={

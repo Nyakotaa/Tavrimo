@@ -10,15 +10,15 @@
   <meta name="apple-mobile-web-app-title" content="Tavrimo" />
   <meta name="mobile-web-app-capable" content="yes" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <script src="config.js?v=17.0.1" defer></script>
+  <script src="config.js?v=17.0.2" defer></script>
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon-v17.png" />
   <link rel="icon" href="assets/icons/favicon-32.png" type="image/png" sizes="32x32" />
-  <link rel="stylesheet" href="style.css?v=17.0.1" />
-  <link rel="stylesheet" href="spotify-dark.css?v=17.0.1" />
-  <link rel="stylesheet" href="calendar-update.css?v=17.0.1" />
+  <link rel="stylesheet" href="style.css?v=17.0.2" />
+  <link rel="stylesheet" href="spotify-dark.css?v=17.0.2" />
+  <link rel="stylesheet" href="calendar-update.css?v=17.0.2" />
   <title>Tavrimo — личное планирование</title>
-  <link rel="stylesheet" href="mobile.css?v=17.0.1">
-  <script defer src="campus.js?v=17.0.1"></script>
+  <link rel="stylesheet" href="mobile.css?v=17.0.2">
+  <script defer src="campus.js?v=17.0.2"></script>
 </head>
 <body class="app-booting" aria-busy="true">
   <div class="startup-splash" id="startupSplash" role="status" aria-live="polite" aria-atomic="true">
@@ -256,7 +256,7 @@
             <span><strong>Обновления</strong><small id="updateHint">Tavrimo Mobile</small></span><span class="chevron">›</span>
           </button>
         </div>
-        <div class="app-version">Tavrimo <span id="appVersionLabel">v17.0.1</span></div>
+        <div class="app-version">Tavrimo <span id="appVersionLabel">v17.0.2</span></div>
       </section>
     </main>
 
@@ -419,8 +419,10 @@
     </section>
     <section id="alertPanel" hidden>
       <h2>Напоминания</h2>
-      <p>Выбери, о чём напомнить.</p>
+
       <label>Когда напомнить<select id="lead"><option value="5">За 5 минут</option><option value="15" selected>За 15 минут</option><option value="30">За 30 минут</option><option value="60">За час</option></select></label>
+      <label>Стиль на этом устройстве<select id="alertTone"><option value="warm">С юмором</option><option value="plain">Коротко и по делу</option></select></label>
+      <div id="alertSample" aria-live="polite"><small>Пример уведомления</small><strong></strong><span></span></div>
       <fieldset id="alertTypes"><legend>На этом устройстве</legend>
         <label><input type="checkbox" value="event"> Занятия и календарь</label>
         <label><input type="checkbox" value="task"> Начало задач</label>
@@ -432,8 +434,8 @@
       <div id="alertList"></div>
     </section>
   </dialog>
-  <script src="cloud-bundle.js?v=17.0.1" defer></script>
-  <script src="app.js?v=17.0.1" defer></script>
-  <script defer src="updates.js?v=17.0.1"></script>
+  <script src="cloud-bundle.js?v=17.0.2" defer></script>
+  <script src="app.js?v=17.0.2" defer></script>
+  <script defer src="updates.js?v=17.0.2"></script>
 </body>
 </html>

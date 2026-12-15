@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '17.0.1';
+  const APP_VERSION = '17.0.2';
   const SCHEMA_VERSION = 17;
   const STORAGE_KEY = 'tavrimo-planner-v17';
   const LEGACY_KEYS = [
@@ -541,7 +541,7 @@
     const list = Array.isArray(rawCalendars) ? rawCalendars.slice(0, 20) : [];
     return list.map((raw, index) => {
       const provider = ['google', 'outlook', 'apple', 'ics', 'other'].includes(raw?.provider) ? raw.provider : 'ics';
-      // All imported sources are local snapshots in 17.0.1.
+      // All imported sources are local snapshots in 17.0.2.
       const sourceType = 'file';
       const feedUrl = '';
       const id = String(raw?.id || `calendar-${index + 1}`).trim().slice(0, 100) || `calendar-${index + 1}`;
@@ -2560,4 +2560,32 @@
   };
 
   boot();
+})();
+
+// Some webviews only resize the visual viewport while the keyboard is present.
+(() => {
+  if(!globalThis.visualViewport)return;
+  const panel=document.getElementById('taskSheetBackdrop'), viewport=window.visualViewport;
+  if(!panel || !viewport)return;
+  let frame=0;
+  function fit(){
+    if(frame || panel.hidden)return;
+    frame=requestAnimationFrame(()=>{
+      frame=0;
+      if(panel.hidden)return;
+      panel.style.setProperty('--visible-height',Math.round(viewport.height)+'px');
+      panel.style.setProperty('--visible-top',Math.round(viewport.offsetTop)+'px');
+      const control=document.activeElement;
+      if(!panel.contains(control) || !control.matches('input,textarea,select'))return;
+      const sheet=panel.querySelector('.sheet'), box=sheet.getBoundingClientRect(), r=control.getBoundingClientRect();
+      if(r.bottom>box.bottom-10)sheet.scrollTop+=r.bottom-box.bottom+10;
+      else if(r.top<box.top+10)sheet.scrollTop+=r.top-box.top-10;
+    });
+  }
+  new MutationObserver(()=>{
+    if(!panel.hidden)fit();
+    else for(const key of ['--visible-height','--visible-top'])panel.style.removeProperty(key);
+  }).observe(panel,{attributes:true,attributeFilter:['hidden']});
+  viewport.addEventListener('resize',fit,{passive:true});
+  viewport.addEventListener('scroll',fit,{passive:true});
 })();
