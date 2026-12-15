@@ -11,7 +11,7 @@ final class TavrimoController: CAPBridgeViewController {
 public final class PlannerIOS: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "PlannerIOS"
     public let jsName = "PlannerIOS"
-    public let pluginMethods = [
+    public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name:"background",returnType:CAPPluginReturnPromise),
         CAPPluginMethod(name:"backup",returnType:CAPPluginReturnPromise)
     ]
