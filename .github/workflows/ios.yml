@@ -1,0 +1,48 @@
+name: Tavrimo iOS
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, feature/tavrimo-17-ios]
+    paths: ['VERSION', 'app.js', 'index.html', 'updates.js', 'campus.js', 'mobile.css', 'tools/native.mjs', 'tools/ios/**', 'tools/ios.mjs', '.github/workflows/ios.yml']
+permissions:
+  contents: read
+jobs:
+  device:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci && npm test && npm run ios:prepare
+      - name: Compile for physical iPhone
+        run: |
+          set -eo pipefail
+          xcodebuild -version
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO build
+      - name: Verify and package IPA for local signing
+        run: |
+          set -euo pipefail
+          mkdir Payload
+          ditto build/ios/Build/Products/Release-iphoneos/App.app Payload/App.app
+          app=Payload/App.app
+          test "$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")" = "$(cat VERSION)"
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = app.tavrimo.planner
+          zip -qry "Tavrimo-Mobile-$(cat VERSION).ipa" Payload
+          shasum -a 256 *.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tavrimo-iOS-local-signing
+          path: '*.ipa'
+          if-no-files-found: error
+      - name: Check arm64 architecture and bundled resources
+        run: |
+          set -euo pipefail
+          app=Payload/App.app
+          xcrun lipo -archs "$app/App" | grep -w arm64
+          for name in app.js native.js cloud-bundle.js index.html campus.js updates.js mobile.css; do cmp "www/$name" "$app/public/$name"; done
+          test -f "$app/Assets.car"

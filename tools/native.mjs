@@ -36,3 +36,10 @@ if (Capacitor.getPlatform()==='android') {
     widgets.publish({items,group}).catch(()=>{last='';});
   };
 }
+
+window.tavrimoPlatform=Capacitor.getPlatform();
+if (window.tavrimoPlatform==='ios') {
+  const ios=registerPlugin('PlannerIOS');
+  window.scheduleBackground=id=>ios.background({id});
+  window.exportPlan=json=>ios.backup({json});
+}

@@ -83,11 +83,12 @@ window.startCampus = function (planner) {
     const ticket=++request;
     activeGroup=id;
     const info=el('backgroundInfo');
-    info.textContent=id?'Две недели · примерно раз в час при наличии сети.':'Android обновит расписание на две недели в фоне.';
+    info.textContent=window.tavrimoPlatform==='ios'?'Время фоновой проверки выбирает iOS.':id?'Две недели · примерно раз в час при наличии сети.':'Android обновит расписание на две недели в фоне.';
     try{
       const result=await background(id);
       if(!id || ticket!==request || current()?.id!==id) return;
-      if(result.at) info.textContent='Последняя фоновая загрузка · '+time(result.at);
+      if(result.allowed===false) info.textContent='Разреши фоновое обновление в настройках iPhone.';
+      else if(result.at) info.textContent='Последняя фоновая загрузка · '+time(result.at);
       if(syncing || document.hidden)return;
       for(const week of JSON.parse(result.weeks||'[]')){
         const group=current();
@@ -105,7 +106,6 @@ window.startCampus = function (planner) {
     else localStorage.removeItem(backgroundKey);
     configureBackground(true);
   };
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)configureBackground(true);});
   function render() {
     configureBackground();
     const c=current();
@@ -138,6 +138,7 @@ window.startCampus = function (planner) {
           if (error.message==='404' && !received) {
             // Recover the directory entry after an ephemeral host restart.
             const result=await api('groups',{uni:group.uni,q:group.q});
+            if(run!==generation)return;
             if (!result.items.some(g=>g.id===group.id)) throw error;
             week=await api('week',{id:group.id,offset});
           } else {
@@ -197,7 +198,7 @@ window.startCampus = function (planner) {
     if (Date.now()-(c.attempt || c.at)>=900000) sync(c,full);
   }
   addEventListener('online',resume);
-  document.addEventListener('visibilitychange',resume);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden) configureBackground(true).finally(resume);});
   setInterval(resume,60000);
   render(); resume();
 

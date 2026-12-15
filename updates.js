@@ -3,7 +3,8 @@
   const repo = 'Nyakotaa/Tavrimo';
   const api = 'https://api.github.com/repos/' + repo + '/releases?per_page=100';
   const day = 86400000;
-  const key = 'tavrimo-mobile-releases-v1';
+  const ios = window.tavrimoPlatform === 'ios';
+  const key = 'tavrimo-mobile-releases-v2-' + (ios ? 'ios' : 'android');
   const byId = id => document.getElementById(id);
   const dialog = byId('updatesDialog');
   const current = byId('appVersionLabel').textContent.trim().replace(/^v/, '');
@@ -24,11 +25,11 @@
           typeof row.tag_name !== 'string' || !row.tag_name.startsWith('mobile-v')) continue;
       const version = row.tag_name.slice(8);
       if (code(version) <= (best ? code(best.version) : 0)) continue;
-      const names = ['Tavrimo-Mobile-' + version + '.apk','Tavrimo-Mobile-' + version + '-Windows-x64.zip'];
-      const file = names.find(name => Array.isArray(row.assets) &&
+      const names = ios ? ['Tavrimo-Mobile-'+version+'.ipa'] : ['Tavrimo-Mobile-' + version + '.apk','Tavrimo-Mobile-' + version + '-Windows-x64.zip'];
+      const files = names.filter(name => Array.isArray(row.assets) &&
         row.assets.some(a => a?.name === name && a.state === 'uploaded' && a.size > 0));
-      if (!file) continue;
-      best = {version, file, notes: typeof row.body === 'string' ? row.body.trim().slice(0,420) : ''};
+      if (!files.length) continue;
+      best = {version, file:files[0], files, notes: typeof row.body === 'string' ? row.body.trim().slice(0,420) : ''};
     }
     return best;
   }
@@ -46,6 +47,7 @@
   byId('installedVersion').textContent = 'Установлено · ' + current;
   function paint() {
     const newer = latest && code(latest.version) > code(current);
+    byId('updateDot').hidden = !newer;
     byId('moreUpdates').toggleAttribute('data-new',!!newer);
     byId('updateHint').textContent = newer ? 'Доступна ' + latest.version : 'Версия ' + current;
     byId('checkedAt').textContent = checked ? 'Последняя проверка · ' +
@@ -53,25 +55,29 @@
     byId('updateState').textContent = pending ? 'Ищем обновления…' : error ||
       (newer ? 'Доступна версия ' + latest.version :
        !checked ? 'Проверить обновления' :
-       !latest ? 'Пока нет опубликованных сборок' : 'Новых версий нет');
+       !latest ? (ios ? 'Нет опубликованных IPA' : 'Пока нет опубликованных сборок') : 'Новых версий нет');
     byId('releaseNotes').textContent = newer ? (error ? 'Ранее найдена версия ' + latest.version : latest.notes) :
-      'В 16.0 можно проверять выпуски и читать список изменений прямо здесь.';
+      (ios ? 'iPhone · локальная подпись IPA. Для тестовых сборок проверь TestFlight.' : 'Быстрые задачи, фильтр на сегодня и управление фокусом.');
     checkButton.disabled = pending;
     checkButton.textContent = pending ? 'Проверяем…' : error ? 'Повторить проверку' : 'Проверить сейчас';
-    byId('updateActions').hidden = !newer || pending || !!error;
+    byId('updateActions').hidden = !newer || pending;
     byId('manualCopy').hidden = true;
     byId('copyUpdate').textContent = 'Скопировать ссылку';
     if (!newer) return;
     const apk = latest.file.endsWith('.apk');
+    const kit = byId('alternateKit');
+    kit.hidden = latest.files.length < 2;
+    if (!kit.hidden) kit.href = 'https://github.com/'+repo+'/releases/download/mobile-v'+latest.version+'/'+latest.files[1];
     const link = byId('updateLink');
     link.href = 'https://github.com/'+repo+'/releases/download/mobile-v'+latest.version+'/'+latest.file;
-    link.textContent = apk ? 'Скачать APK · ' + latest.version : 'Скачать комплект Windows x64';
-    byId('updateHelp').textContent = apk ?
+    link.textContent = ios ? 'Скачать IPA · '+latest.version : apk ? 'Скачать APK · ' + latest.version : 'Скачать комплект Windows x64';
+    byId('updateHelp').textContent = ios ? 'Для установки через AltStore подпиши IPA тем же аккаунтом. Если приложение из TestFlight, обнови его в TestFlight.' : apk ?
       'Открой APK и выбери «Обновить». Если подпись отличается, сохрани установленное приложение и используй комплект Windows из списка выпусков.' :
       'Открой ссылку на компьютере. Распакуй ZIP, запусти Start.cmd с прежним ключом и перенеси APK на телефон. Выбери «Обновить».';
   }
   async function check() {
     if (pending) return;
+    attempted = Date.now();
     pending = true;
     error = '';
     paint();
@@ -84,7 +90,7 @@
       latest = result;
       checked = Date.now();
       const rows = result ? [{tag_name:'mobile-v'+result.version,body:result.notes,draft:false,
-        prerelease:false,assets:[{name:result.file,state:'uploaded',size:1}]}] : [];
+        prerelease:false,assets:result.files.map(name=>({name,state:'uploaded',size:1}))}] : [];
       save(key,JSON.stringify({time:checked,rows}));
     } catch (e) {
       error = e.message === 'limit' ? 'GitHub ограничил запросы. Попробуй позже.' :

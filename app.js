@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '16.0.0';
+  const APP_VERSION = '17.0.0';
   const SCHEMA_VERSION = 17;
   const STORAGE_KEY = 'tavrimo-planner-v17';
   const LEGACY_KEYS = [
@@ -127,9 +127,9 @@
   function formatDuration(minutes) {
     const m = Math.max(0, Math.round(Number(minutes) || 0));
     const hours = Math.floor(m / 60); const mins = m % 60;
-    if (hours && mins) return `${hours}ч ${mins}м`;
-    if (hours) return `${hours}ч`;
-    return `${mins}м`;
+    if (hours && mins) return `${hours} ч ${mins} мин`;
+    if (hours) return `${hours} ч`;
+    return `${mins} мин`;
   }
   function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>'"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
@@ -541,7 +541,7 @@
     const list = Array.isArray(rawCalendars) ? rawCalendars.slice(0, 20) : [];
     return list.map((raw, index) => {
       const provider = ['google', 'outlook', 'apple', 'ics', 'other'].includes(raw?.provider) ? raw.provider : 'ics';
-      // All imported sources are local snapshots in 16.0.0.
+      // All imported sources are local snapshots in 17.0.0.
       const sourceType = 'file';
       const feedUrl = '';
       const id = String(raw?.id || `calendar-${index + 1}`).trim().slice(0, 100) || `calendar-${index + 1}`;
@@ -918,6 +918,7 @@
 
   function completeTask(id) {
     const task = byId(id); if (!task) return;
+    const before = {...task};
     if (!task.done) {
       task.done = true;
       task.completedAt = new Date().toISOString();
@@ -931,14 +932,16 @@
       }
       // Returning a completed task must not silently change manual/auto mode if the slot is still valid.
     }
-    saveData(); renderAll();
+    if (!saveData()) { Object.assign(task,before); return; }
+    renderAll();
     showToast(task.done ? 'Задача выполнена.' : task.scheduledDate ? 'Задача снова в расписании.' : 'Задача возвращена в план.');
   }
 
   function deleteTask(id) {
-    data.tasks = data.tasks.filter((task) => String(task.id) !== String(id));
-    if (focusTaskId === String(id)) resetFocusTimer();
-    saveData(); closeAllModals(); renderAll(); showToast('Задача удалена.');
+    const before=data.tasks;
+    data.tasks=before.filter(t=>String(t.id)!==String(id));
+    if(!saveData()){data.tasks=before;return;}
+    closeAllModals(); renderAll(); showToast('Задача удалена.');
   }
 
 
@@ -1355,6 +1358,7 @@
     $('#goToday').hidden=isToday;
     const timeline=getAgendaItemsForDate(currentDate,true);
     $('#todayScheduleTimeline').innerHTML = timeline.length ? timeline.map((entry) => entry.kind === 'class' ? renderHomeUniversityEvent(entry.item) : renderHomeTask(entry.item)).join('') : emptyState(c&&!c.known[key]?'Расписание пока недоступно':'День свободен', 'Добавь задачу через «+».');
+    $('.schedule-primary-section').hidden = !timeline.length && inbox.length>0 && isToday && !(c&&!c.known[key]);
     $('#inboxSection').hidden=!inbox.length;
     $('#inboxCount').textContent = String(inbox.length);
     $('#todayInbox').innerHTML = inbox.length ? inbox.slice(0, 8).map(renderInboxRow).join('') : emptyState('Входящих задач нет.', 'Все открытые задачи уже имеют ручное время.');
@@ -1407,23 +1411,34 @@
     return `<button class="calendar-block university" data-open-uni-event="${escapeHtml(event.id)}" type="button"><span class="calendar-time">${event.allDay ? 'Весь день' : escapeHtml(event.start)}<small>${event.allDay ? '' : escapeHtml(event.end)}</small></span><span class="calendar-slot university"><strong>${escapeHtml(event.subject)}</strong><small>${escapeHtml([event.calendarId==='campus' ? event.type : event.calendarKind === 'external' ? event.calendarName : event.type, event.teacher, event.room].filter(Boolean).join(' · ') || 'Пара')}</small></span></button>`;
   }
 
+  function taskMatches(task, query, filter, day) {
+    if (filter==='today' && (task.done || (task.scheduledDate!==day && task.deadline!==day))) return false;
+    const fold = text=>text.toLowerCase().replace(/ё/g,'е');
+    const text=fold([task.title,task.note,task.category].join(' '));
+    return fold(query).trim().split(/\s+/).every(word=>text.includes(word));
+  }
   function renderTasks() {
-    const search = ($('#taskSearch')?.value || '').trim().toLowerCase();
+    const search = ($('#taskSearch')?.value || '').trim();
+    const day=todayKey();
     const tasks = data.tasks.filter((task) => {
-      const matchesFilter = activeFilter === 'all' || (activeFilter === 'open' && !task.done) || (activeFilter === 'planned' && !task.done && !!task.scheduledDate) || (activeFilter === 'due' && !task.done && !!task.deadline) || (activeFilter === 'inbox' && !task.done && !task.scheduledDate) || (activeFilter === 'overdue' && taskIsOverdue(task)) || (activeFilter === 'done' && task.done);
-      const haystack = `${task.title} ${task.note} ${task.category}`.toLowerCase();
-      return matchesFilter && (!search || haystack.includes(search));
+      const matchesFilter = activeFilter === 'today' || activeFilter === 'all' || (activeFilter === 'open' && !task.done) || (activeFilter === 'planned' && !task.done && !!task.scheduledDate) || (activeFilter === 'due' && !task.done && !!task.deadline) || (activeFilter === 'inbox' && !task.done && !task.scheduledDate) || (activeFilter === 'overdue' && taskIsOverdue(task)) || (activeFilter === 'done' && task.done);
+      return matchesFilter && taskMatches(task,search,activeFilter,day);
     }).sort((a, b) => { if (a.done !== b.done) return a.done ? 1 : -1; return taskUrgencyScore(a) - taskUrgencyScore(b) || b.priority - a.priority; });
     const open = data.tasks.filter((task) => !task.done).length;
     const inbox=getOpenInbox().length;
     $('#taskCounts').innerHTML=[['inbox','Без времени',inbox],['planned','В плане',open-inbox],['done','Готово',data.tasks.length-open]].map(([key,title,n])=>
       `<button data-quick="${key}" aria-pressed="${activeFilter===key}"><b>${n}</b>${title}</button>`).join('');
     $('#taskSummary').textContent = `${open} ${formatCount(open, 'открытая задача', 'открытые задачи', 'открытых задач')}`;
-    $('#filterCount').textContent = activeFilter === 'all' ? '' : `· ${filterLabel(activeFilter)}`;
+    const filtered=!!search || activeFilter!=='all';
+    $('#clearLens').hidden=!filtered;
+    $$('#taskLens [data-quick]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.quick===activeFilter)));
+    if(filtered) $('#taskSummary').textContent='Найдено · '+tasks.length;
+    $('#filterCount').textContent = ['due','open'].includes(activeFilter) ? '· '+filterLabel(activeFilter) : '';
+    $('#filterButton').setAttribute('aria-label','Фильтр · '+filterLabel(activeFilter));
     $$('#filterPopover button').forEach((button) => button.classList.toggle('active', button.dataset.filter === activeFilter));
-    $('#allTaskList').innerHTML = tasks.length ? tasks.map(renderTaskRow).join('') : emptyState(search ? 'Ничего не найдено.' : 'Задач пока нет.', search ? 'Попробуй другой запрос.' : 'Добавь первую задачу через +.');
+    $('#allTaskList').innerHTML = tasks.length ? tasks.map(renderTaskRow).join('') : emptyState(filtered ? 'Нет совпадений' : 'Задач пока нет.', filtered ? 'Измени поиск или сбрось фильтры.' : 'Добавь первую задачу через +.');
   }
-  function filterLabel(filter) { return ({ open: 'открытые', planned: 'в плане', due: 'с дедлайном', inbox: 'без времени', overdue: 'просроченные', done: 'готово' }[filter] || 'все'); }
+  function filterLabel(filter) { return ({ today:'сегодня', open: 'открытые', planned: 'в плане', due: 'с дедлайном', inbox: 'без времени', overdue: 'просроченные', done: 'готово' }[filter] || 'все'); }
   function renderTaskRow(task) {
     const priority = priorityLabel(task.priority); const deadline = deadlineLabel(task); const schedule = scheduleLabel(task);
     const status = task.done ? 'Готово' : taskIsOverdue(task) ? 'Нужен перенос' : schedule;
@@ -1605,9 +1620,13 @@
 
   function populateFocusTasks() {
     const select = $('#focusTaskSelect'); if (!select) return;
-    const current = focusTaskId || select.value; const open = data.tasks.filter((task) => !task.done);
+    const open = data.tasks.filter((task) => !task.done);
+    if(focusTaskId && !open.some(t=>t.id===focusTaskId)){
+      resetFocusTimer();focusTaskId=null;
+    }
+    const current = focusTaskId || select.value;
     select.innerHTML = open.length ? open.map((task) => `<option value="${escapeHtml(task.id)}">${escapeHtml(task.title)}</option>`).join('') : '<option value="">Нет открытых задач</option>';
-    if (open.some((task) => String(task.id) === String(current))) select.value = String(current);
+    if (open.some((task) => String(task.id) === String(current))) {select.value = String(current); focusTaskId=String(current);}
     else if (open[0] && !focusRunning) { select.value = String(open[0].id); focusTaskId = String(open[0].id); }
     select.disabled = focusRunning;
   }
@@ -1631,8 +1650,15 @@
     const seconds = Math.max(0, focusRemaining);
     $('#timerText').textContent = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
     $('#timerRing').style.setProperty('--timer-pct', `${pct * 360}deg`);
-    $('#timerStart').textContent = focusRunning ? 'Пауза' : 'Старт';
-    $('#timerMode').textContent = focusRunning ? 'ФОКУС' : 'ГОТОВ';
+    const paused=!focusRunning && !!focusSessionDate;
+    const selected=focusTaskId && byId(focusTaskId);
+    $('#focusDock').hidden=!selected || selected.done || dateKey(currentDate)!==todayKey();
+    $('#dockTitle').textContent=selected?.title || 'Фокус';
+    $('#dockCaption').textContent=(paused?'Пауза': 'Фокус')+' · '+$('#timerText').textContent;
+    $('#timerStart').textContent = focusRunning ? 'Пауза' : paused ? 'Продолжить' : 'Старт';
+    $('#dockToggle').textContent=$('#timerStart').textContent;
+    $('#timerStart').disabled=!selected || selected.done;
+    $('#timerMode').textContent = focusRunning ? 'ФОКУС' : paused ? 'ПАУЗА' : 'ГОТОВ';
     $('#focusTaskSelect').disabled = focusRunning;
     updateFocusTip();
   }
@@ -1646,7 +1672,7 @@
 
   function toggleFocusTimer() {
     const selectId = $('#focusTaskSelect').value;
-    if (!selectId && !focusTaskId) { showToast('Сначала добавь задачу.'); return; }
+    if (!selectId || !byId(selectId) || byId(selectId).done) { showToast('Сначала добавь задачу.'); return; }
     if (focusRunning) {
       tickFocusTimer();
       if (!focusRunning) return;
@@ -1843,6 +1869,11 @@
 
   function exportData() {
     const json = JSON.stringify({ ...data, exportedAt: new Date().toISOString() }, null, 2);
+    if(window.exportPlan){
+      window.exportPlan(json).then(r=>showToast(r.saved?'Копия передана.':'Экспорт отменён.'))
+        .catch(()=>showToast('Не удалось открыть меню экспорта.'));
+      return;
+    }
     const fileName = `tavrimo-backup-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
     try {
       const file = new File([json], fileName, { type: 'application/json' });
@@ -1991,7 +2022,20 @@
     $('#closeUniversityEvent').onclick = () => closeModal('universityEventBackdrop');
     $('#addTaskFromUniversityEventBtn').onclick = () => { if (selectedUniversityEventId) addTaskFromUniversityEvent(selectedUniversityEventId); };
     $('#weekStrip').addEventListener('click', (event) => { const button = event.target.closest('[data-day]'); if (!button) return; weekList=false; currentDate = startOfDay(dateFromKey(button.dataset.day)); renderAll(); });
-    $('#taskCounts').onclick=e=>{
+    $('#focusDetails').onclick=openFocusSheet;
+    $('#dockToggle').onclick=toggleFocusTimer;
+    $('#captureTask').onsubmit=e=>{
+      e.preventDefault();
+      const input=$('#captureTitle'),title=input.value.trim();
+      if(!title){input.focus();return;}
+      const item=normalizeTask({id:uid(),title,duration:30});
+      data.tasks.unshift(item);
+      if(!saveData()){data.tasks.shift();return;}
+      input.value='';$('#taskSearch').value='';activeFilter='inbox';$('#filterPopover').hidden=true;
+      renderAll();showToast('Добавлено · 30 мин');
+    };
+    $('#clearLens').onclick=()=>{activeFilter='all';$('#taskSearch').value='';$('#filterPopover').hidden=true;renderTasks();};
+    $('#taskLens').onclick=$('#taskCounts').onclick=e=>{
       const key=e.target.closest('[data-quick]')?.dataset.quick;
       if(key){activeFilter=activeFilter===key?'all':key;renderTasks();}
     };
@@ -2046,8 +2090,11 @@
         task.scheduledDate = null; task.scheduledStart = null; task.locked = false;
       }
 
-      if (existing) data.tasks = data.tasks.map((item) => String(item.id) === String(existing.id) ? task : item); else data.tasks.push(task);
-      repairAndPersist(); saveData(); closeModal('taskSheetBackdrop'); renderAll();
+      const previous=data;
+      const tasks=existing?data.tasks.map(item=>item.id===existing.id?task:item):[...data.tasks,task];
+      data=repairData({...data,tasks}).data;
+      if(!saveData()){data=previous;return;}
+      closeModal('taskSheetBackdrop'); renderAll();
       if (!existing && task.scheduledDate) showToast('Задача добавлена вручную.');
       else if (!existing) showToast('Задача добавлена без времени.');
       else if (task.scheduledDate) showToast('Ручной слот сохранён.');
@@ -2296,7 +2343,7 @@
       if (document.hidden || (previousDay===todayKey() && previousMinute===nowMinutes())) return;
       if (dateKey(currentDate)===previousDay && previousDay!==todayKey()) currentDate=startOfDay(new Date());
       previousDay=todayKey(); previousMinute=nowMinutes();
-      renderToday(); renderCalendar();
+      renderToday(); renderCalendar(); renderTasks(); updateFocusUI();
     }
     setInterval(refreshClock,30000);
     document.addEventListener('visibilitychange',refreshClock);
@@ -2354,7 +2401,7 @@
         resetFocusTimer(); focusTaskId=null;
         currentDate=startOfDay(new Date());activeFilter='all';
         $('#taskForm').reset();
-        $('#scheduleQuery').value=''; $('#taskSearch').value='';
+        $('#scheduleQuery').value=''; $('#taskSearch').value=''; $('#captureTitle').value='';
         weekList=false;
         $('#universityEventTitle').textContent='';
         $('#universityEventDetails').replaceChildren();
@@ -2412,7 +2459,7 @@
 
   // Lightweight QA hooks used only by automated regression tests.
   if (globalThis.__TAVRIMO_QA__) globalThis.__TAVRIMO_TEST__ = {
-    getData: () => clone(data), reportFor,streak,placeTask,upcomingRows, matchingEvents, dayLoad,
+    taskMatches, getData: () => clone(data), reportFor,streak,placeTask,upcomingRows, matchingEvents, dayLoad,
     setData: (raw) => { data = normalizeData(raw); },
     setCurrentViewForTest: (view) => { currentView = view; renderChrome(); },
     renderChrome,
