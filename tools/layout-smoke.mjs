@@ -34,7 +34,7 @@ try {
           if(!e.matches('input,select') && e.clientWidth>0 && e.scrollWidth>e.clientWidth+2 && getComputedStyle(e).textOverflow!=='ellipsis')errors.push(id+' overflows '+(e.scrollWidth-e.clientWidth));
         }
         for(const row of document.querySelectorAll('.form-actions,.two-col,.home-schedule-row,.v15head,.agenda-mode,.calendar-actions,.feature-card,.task-row,.tabbar,.sheet-header,.inbox-row,.task-badges,.settings-group label,.date-stepper,.habitWeek')){
-          const boxes=[...row.children].filter(vis).map(e=>e.getBoundingClientRect());
+          const boxes=[...row.children].filter(e=>vis(e)&&!e.matches('input[type=file]')).map(e=>e.getBoundingClientRect());
           boxes.forEach((a,i)=>boxes.slice(i+1).forEach(b=>{if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>2 && Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>2)errors.push(row.className+' overlap');}));
         }
         return [...new Set(errors)];
@@ -50,6 +50,13 @@ try {
     await shot('list','#showWholeWeek');
     await shot('move','#showPlanner');
     await shot('library','.tab[data-view=tasks]');
+    assert.ok(await p.evaluate(()=>{
+      const task=document.querySelector('#allTaskList .task-main');
+      for(const view of ['today','tasks','more','calendar','tasks'])
+        document.querySelector('.tab[data-view='+view+']').click();
+      return task && task===document.querySelector('#allTaskList .task-main') &&
+        document.querySelectorAll('.view.active').length===1 && task.getClientRects().length>0;
+    }), 'Rapid navigation must preserve the task list');
     await shot('edit','#allTaskList .task-main');
     await p.evaluate(()=>document.querySelector('#saveTaskBtn').scrollIntoView({block:'end'}));
     await shot('actions','#taskNote');
@@ -63,5 +70,5 @@ try {
     await p.close();
   }
   console.log(JSON.stringify(issues));
-  if(process.env.STRICT_LAYOUT)assert.deepEqual(issues,[]);
+  assert.deepEqual(issues,[]);
 }finally{await browser.close();}

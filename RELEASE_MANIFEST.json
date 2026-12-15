@@ -1,7 +1,7 @@
 {
   "name":"Tavrimo",
-  "version":"17.0.0",
-  "release":"17.0.0",
+  "version":"17.0.1",
+  "release":"17.0.1",
   "schemaVersion":17,
   "storageKey":"tavrimo-planner-v17",
   "features":["iOS device build","Quick capture and task filters","Focus controls","Mobile update center","Owner-signed Android updates","Drag and tap scheduling","Synced habit streaks","7 and 30 day reports","Signing setup","Android background timetable refresh","Notification categories","Accent and landscape preferences","Week agenda","Calendar search","Android home widgets","Firebase email accounts","Verified owner-only Firestore sync","Offline three-way merge","Opt-in university timetable via Vuzio","SQLite campus cache","Local reminders","Free slots","Local ICS and JSON backup"],
